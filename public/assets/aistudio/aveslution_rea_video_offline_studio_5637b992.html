@@ -1,0 +1,1810 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AvEsLuTion — REA Video Offline Studio</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28' fill='none'%3E%3Crect width='28' height='28' rx='7' fill='%230f172a'/%3E%3Cpath d='M7 19.5L13.4 7.5C13.7 6.95 14.48 6.98 14.74 7.55L18.1 14.9C16.2 14.15 13.7 14.35 11.4 15.8L9.5 19.5H7Z' fill='%23ffffff'/%3E%3Cpath d='M12.9 18.6C14.7 16.9 17.5 16.4 21 17.6L19.4 20.5C17.1 19.6 15.0 19.6 12.9 20.5V18.6Z' fill='%2360a5fa'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #f8fafc;
+    --surface: #ffffff;
+    --surface-2: #f1f5f9;
+    --border: #e2e8f0;
+    --border-strong: #cbd5e1;
+    --text: #0f172a;
+    --muted: #64748b;
+    --cobalt: #2563eb;
+    --cobalt-soft: #60a5fa;
+    --cobalt-tint: rgba(37, 99, 235, 0.08);
+    --ok: #059669;
+    --ok-tint: rgba(5, 150, 105, 0.10);
+    --danger: #dc2626;
+    --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 8px 24px rgba(15, 23, 42, 0.04);
+    --code-bg: #0f172a;
+    --code-text: #e2e8f0;
+    --radius: 14px;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  html[data-theme="dark"] {
+    --bg: #07090e;
+    --surface: #111520;
+    --surface-2: #181e2d;
+    --border: #232c40;
+    --border-strong: #334155;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --cobalt: #60a5fa;
+    --cobalt-soft: #93c5fd;
+    --cobalt-tint: rgba(96, 165, 250, 0.14);
+    --ok: #34d399;
+    --ok-tint: rgba(52, 211, 153, 0.14);
+    --danger: #f87171;
+    --shadow: 0 1px 3px rgba(0, 0, 0, 0.35), 0 10px 28px rgba(0, 0, 0, 0.25);
+    --code-bg: #05070c;
+    --code-text: #cbd5e1;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    line-height: 1.5;
+    min-height: 100vh;
+    transition: background 0.2s ease, color 0.2s ease;
+    overflow-x: hidden;
+  }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 24px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    z-index: 30;
+  }
+  .brand { display: flex; align-items: center; gap: 11px; }
+  .brand-logo { width: 34px; height: 34px; flex-shrink: 0; border-radius: 9px; overflow: hidden; }
+  .brand h1 { font-size: 15px; font-weight: 800; letter-spacing: -0.02em; display: flex; align-items: center; gap: 6px; }
+  .brand h1 .dash { color: var(--cobalt); font-weight: 600; }
+  .brand span { font-size: 11.5px; color: var(--muted); display: block; }
+  .stepper { display: flex; gap: 6px; flex-wrap: wrap; }
+  .step-btn {
+    background: transparent; color: var(--muted); border: 1px solid transparent;
+    padding: 7px 14px; border-radius: 999px; font-size: 13px; font-weight: 600;
+    cursor: pointer; transition: all 0.15s ease; display: inline-flex; align-items: center; gap: 7px;
+  }
+  .step-btn .num {
+    width: 20px; height: 20px; border-radius: 50%; background: var(--surface-2);
+    color: var(--muted); font-size: 11px; display: grid; place-items: center; font-weight: 700;
+  }
+  .step-btn:hover { color: var(--text); background: var(--surface-2); }
+  .step-btn.active { background: var(--cobalt-tint); color: var(--cobalt); border-color: rgba(37,99,235,0.28); }
+  .step-btn.active .num { background: var(--cobalt); color: #ffffff; }
+  .header-right { display: flex; align-items: center; gap: 8px; }
+  .pill {
+    font-size: 11px; font-weight: 700; padding: 5px 10px; border-radius: 999px;
+    background: var(--ok-tint); color: var(--ok); letter-spacing: 0.02em;
+  }
+  .theme-toggle {
+    display: inline-flex; background: var(--surface-2); border: 1px solid var(--border);
+    border-radius: 999px; padding: 3px; gap: 2px;
+  }
+  .theme-opt {
+    border: none; background: transparent; color: var(--muted); font-size: 12px; font-weight: 600;
+    padding: 4px 10px; border-radius: 999px; cursor: pointer; transition: all 0.15s ease;
+  }
+  .theme-opt.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,0.12); }
+
+  main { max-width: 1160px; margin: 0 auto; padding: 24px 20px 48px; }
+  .panel {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 22px; margin-bottom: 18px;
+    box-shadow: var(--shadow);
+  }
+  .panel-title {
+    font-size: 14px; font-weight: 700; margin-bottom: 14px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  }
+  .dropzone {
+    border: 2px dashed var(--border-strong); border-radius: var(--radius);
+    padding: 42px 24px; text-align: center; cursor: pointer;
+    background: linear-gradient(180deg, var(--surface), var(--surface-2));
+    transition: all 0.18s ease;
+  }
+  .dropzone.dragover { border-color: var(--cobalt); background: var(--cobalt-tint); }
+  .dropzone h2 { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 6px; }
+  .dropzone p { font-size: 13.5px; color: var(--muted); max-width: 540px; margin: 0 auto 20px; }
+  .hero-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: center; }
+  .btn {
+    background: var(--surface); color: var(--text); border: 1px solid var(--border-strong);
+    padding: 10px 18px; border-radius: 10px; font-size: 13.5px; font-weight: 600;
+    cursor: pointer; transition: all 0.15s ease; display: inline-flex; align-items: center; gap: 7px;
+  }
+  .btn:hover { border-color: var(--cobalt); color: var(--cobalt); }
+  .btn.primary { background: var(--cobalt); color: #ffffff; border-color: var(--cobalt); }
+  .btn.primary:hover { filter: brightness(1.08); color: #ffffff; }
+  .btn.ok { background: var(--ok); color: #ffffff; border-color: var(--ok); }
+  .btn.ok:hover { filter: brightness(1.06); color: #ffffff; }
+  .btn.ghost { background: transparent; border-color: transparent; color: var(--muted); padding: 6px 10px; font-size: 12.5px; }
+  .btn.ghost:hover { color: var(--cobalt); background: var(--cobalt-tint); }
+  .btn.sm { padding: 7px 12px; font-size: 12.5px; border-radius: 8px; }
+  .btn.danger { color: var(--danger); border-color: rgba(220,38,38,0.3); }
+  .btn:disabled { opacity: 0.42; cursor: not-allowed; }
+
+  .sub-links {
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+    gap: 10px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border);
+  }
+  .auto-badge {
+    font-size: 12px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px;
+  }
+  .auto-badge strong { color: var(--text); }
+
+  .adv-drawer {
+    display: none; margin-top: 16px; padding: 16px; border-radius: 12px;
+    background: var(--surface-2); border: 1px solid var(--border);
+  }
+  .adv-drawer.open { display: block; }
+  .controls-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px;
+  }
+  label.field { display: flex; flex-direction: column; gap: 5px; font-size: 12px; font-weight: 600; color: var(--text); }
+  .field-help { font-size: 11px; font-weight: 400; color: var(--muted); line-height: 1.35; }
+  select, input[type="text"], input[type="number"], textarea {
+    background: var(--surface); color: var(--text); border: 1px solid var(--border-strong);
+    border-radius: 8px; padding: 8px 10px; font-size: 13px; font-family: var(--font);
+  }
+  input[type="range"] { width: 100%; accent-color: var(--cobalt); }
+
+  .progress-wrap {
+    margin-top: 14px; background: var(--surface-2); border: 1px solid var(--border);
+    border-radius: 999px; height: 9px; overflow: hidden; display: none;
+  }
+  .progress-bar { height: 100%; width: 0%; background: linear-gradient(90deg, var(--cobalt), var(--ok)); transition: width 0.12s linear; }
+  .status-line { font-size: 12.5px; color: var(--muted); margin-top: 10px; min-height: 18px; }
+
+  .ready-banner {
+    display: none; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+    padding: 16px 20px; border-radius: var(--radius); margin-bottom: 18px;
+    background: var(--cobalt-tint); border: 1px solid rgba(37, 99, 235, 0.28);
+  }
+  .ready-banner.show { display: flex; }
+  .ready-banner h3 { font-size: 15px; font-weight: 800; color: var(--text); }
+  .ready-banner p { font-size: 12.5px; color: var(--muted); }
+
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 10px; }
+  .kpi { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+  .kpi .k-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; font-weight: 600; }
+  .kpi .k-val { font-size: 17px; font-weight: 800; margin-top: 4px; font-family: var(--mono); color: var(--cobalt); }
+
+  .two-col { display: grid; grid-template-columns: 1fr 1.35fr; gap: 18px; }
+  @media (max-width: 860px) { .two-col { grid-template-columns: 1fr; } }
+  video#previewVideo { width: 100%; max-height: 300px; background: #0f172a; border-radius: 10px; border: 1px solid var(--border); }
+  canvas.viz { width: 100%; height: 136px; background: #0f172a; border-radius: 10px; border: 1px solid var(--border); display: block; }
+  .palette-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .swatch {
+    display: flex; align-items: center; gap: 7px; background: var(--surface-2);
+    border: 1px solid var(--border); border-radius: 8px; padding: 5px 10px; font-size: 12px;
+  }
+  .swatch input[type="color"] { width: 22px; height: 22px; border: none; background: transparent; cursor: pointer; padding: 0; }
+  .swatch code { font-family: var(--mono); font-size: 11.5px; }
+
+  .subtabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+  .subtab-btn {
+    background: var(--surface-2); color: var(--muted); border: 1px solid var(--border);
+    padding: 6px 13px; border-radius: 8px; font-size: 12.5px; font-weight: 600; cursor: pointer;
+  }
+  .subtab-btn.active { background: var(--cobalt); color: #ffffff; border-color: var(--cobalt); }
+  .sub-view { display: none; }
+  .sub-view.active { display: block; }
+
+  .sheet-wrap { overflow-x: auto; text-align: center; }
+  canvas#contactCanvas { max-width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--border); background: #0f172a; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { border-bottom: 1px solid var(--border); padding: 8px 6px; text-align: left; vertical-align: middle; }
+  th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; background: var(--surface-2); }
+  td input[type="text"], td select { width: 100%; min-width: 100px; padding: 5px 7px; font-size: 12px; }
+  .thumb-mini { width: 64px; height: 36px; object-fit: cover; border-radius: 5px; border: 1px solid var(--border); background: #0f172a; }
+
+  .code-preview {
+    background: var(--code-bg); border: 1px solid var(--border); border-radius: 10px;
+    padding: 16px; font-family: var(--mono); font-size: 12px; color: var(--code-text);
+    max-height: 430px; overflow: auto; white-space: pre-wrap; word-break: break-word;
+  }
+  .chip-row { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 14px; }
+  .chip {
+    background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
+    padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  .chip:hover { border-color: var(--cobalt); color: var(--cobalt); }
+
+  .step-section { display: none; }
+  .step-section.active { display: block; }
+  .toast {
+    position: fixed; bottom: 20px; right: 20px; background: #0f172a; color: #f8fafc;
+    border: 1px solid var(--cobalt-soft); padding: 10px 16px; border-radius: 10px;
+    font-size: 13px; font-weight: 600; opacity: 0; pointer-events: none;
+    transform: translateY(10px); transition: all 0.2s ease; z-index: 60;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+  }
+
+  .story-split { display: grid; grid-template-columns: 1.25fr 0.95fr; gap: 18px; align-items: start; }
+  @media (max-width: 920px) { .story-split { grid-template-columns: 1fr; } }
+  .sim-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 18px; box-shadow: var(--shadow); position: sticky; top: 76px;
+  }
+  .sim-stage-wrap {
+    display: flex; justify-content: center; align-items: center;
+    background: var(--surface-2); border: 1px solid var(--border);
+    border-radius: 12px; padding: 14px; min-height: 310px;
+  }
+  canvas#sim3dCanvas {
+    border-radius: 10px; box-shadow: 0 12px 32px rgba(15,23,42,0.28);
+    max-width: 100%; max-height: 360px; display: block; background: #0f172a;
+  }
+  .sim-controls {
+    display: flex; align-items: center; gap: 10px; margin-top: 12px;
+  }
+  .sim-meta {
+    display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted);
+    font-family: var(--mono); margin-top: 8px;
+  }
+  .mega-cta {
+    width: 100%; justify-content: center; padding: 12px 16px; font-size: 14px;
+    margin-top: 14px; border-radius: 11px;
+  }
+
+  .toast.show { opacity: 1; transform: translateY(0); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="brand-logo" aria-label="AvEsLuTion logo">
+      <svg xmlns="http://www.w3.org/2000/svg" width="34" height="34" viewBox="0 0 28 28" fill="none">
+        <rect width="28" height="28" rx="7" fill="#0f172a" />
+        <path d="M7 19.5L13.4 7.5C13.7 6.95 14.48 6.98 14.74 7.55L18.1 14.9C16.2 14.15 13.7 14.35 11.4 15.8L9.5 19.5H7Z" fill="#ffffff" />
+        <path d="M12.9 18.6C14.7 16.9 17.5 16.4 21 17.6L19.4 20.5C17.1 19.6 15.0 19.6 12.9 20.5V18.6Z" fill="#60a5fa" />
+      </svg>
+    </div>
+    <div>
+      <h1>AvEsLuTion <span class="dash">&mdash;</span> REA Video</h1>
+      <span>Offline 3D Style Reverse-Engineering Studio</span>
+    </div>
+  </div>
+
+  <nav class="stepper" id="stepNav">
+    <button class="step-btn active" data-step="analyze"><span class="num">1</span>Analyze Video</button>
+    <button class="step-btn" data-step="pack"><span class="num">2</span>Review &amp; Export Pack</button>
+    <button class="step-btn" data-step="story"><span class="num">3</span>Create New Story</button>
+  </nav>
+
+  <div class="header-right">
+    <span class="pill">100% OFFLINE</span>
+    <div class="theme-toggle" id="themeToggle" role="group" aria-label="Theme">
+      <button class="theme-opt active" data-theme="light">White</button>
+      <button class="theme-opt" data-theme="dark">Black</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- STEP 1: ANALYZE VIDEO -->
+  <section id="step-analyze" class="step-section active">
+    <div class="panel">
+      <div class="dropzone" id="dropzone">
+        <h2>Drop a Reference Video to Extract Its 3D Style DNA</h2>
+        <p>Runs locally in your browser with zero uploads. Best-quality frame sampling, automatic style detection, palette extraction, and audio BPM analysis happen automatically.</p>
+        <input type="file" id="fileInput" accept="video/*" style="display:none">
+        <div class="hero-actions">
+          <button class="btn primary" id="pickFileBtn">Upload Video</button>
+          <button class="btn ok" id="analyzeBtn" disabled>Run Offline Forensics</button>
+        </div>
+      </div>
+
+      <div class="sub-links">
+        <span class="auto-badge">Smart Defaults: <strong>Best Quality (3 fps)</strong> &bull; <strong>Auto-Detect Style</strong> &bull; <strong>Standard 30 fps</strong></span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <button class="btn ghost" id="loadDemoBtn">Try Built-in Demo</button>
+          <button class="btn sm" id="advToggleBtn">Advanced Settings &#9662;</button>
+        </div>
+      </div>
+
+      <div class="adv-drawer" id="advDrawer">
+        <div class="controls-grid">
+          <label class="field">Style Archetype Override
+            <select id="stylePreset">
+              <option value="auto" selected>Auto-Detect Style (Recommended)</option>
+              <option value="rick">Rick Clips (3D World + 2D Stickman)</option>
+              <option value="vox">Vox / Netflix Documentary</option>
+              <option value="pixel">Engineered Within (Pixelated 3D)</option>
+              <option value="roblox">Viral Roblox Story (Block PBR)</option>
+              <option value="zack">Zack D. Films (Photoreal 3D)</option>
+              <option value="fern">Fern (Long-Form 3D Documentary)</option>
+            </select>
+            <span class="field-help">Auto mode picks the closest style from cut speed, lighting, and aspect ratio.</span>
+          </label>
+          <label class="field">Frame Sampling Quality
+            <select id="sampleFps">
+              <option value="3" selected>Best Quality (3 fps — Recommended)</option>
+              <option value="2">Balanced (2 fps — Faster)</option>
+              <option value="1">Fast Draft (1 fps — Long Videos)</option>
+            </select>
+            <span class="field-help">Higher fps catches rapid jump cuts and micro-transitions more accurately.</span>
+          </label>
+          <label class="field"><span>Cut Sensitivity (<strong id="cutThreshLabel" style="color:var(--cobalt)">22%</strong>)</span>
+            <input type="range" id="cutThreshold" min="12" max="55" value="22">
+            <span class="field-help">How big a visual jump counts as a new scene. Lower catches subtle cuts; higher ignores fast camera motion.</span>
+          </label>
+          <label class="field">Target Output FPS
+            <select id="targetFps">
+              <option value="30" selected>Standard 30 fps (Shorts / Reels)</option>
+              <option value="60">Smooth 60 fps (High Motion)</option>
+              <option value="24">Cinematic 24 fps</option>
+            </select>
+            <span class="field-help">Frame rate written into your 3D starter template and FFmpeg mux script.</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="progress-wrap" id="progressWrap"><div class="progress-bar" id="progressBar"></div></div>
+      <div class="status-line" id="statusLine">Upload any local .mp4, .webm, or .mov video — or click "Try Built-in Demo" to preview the full workflow.</div>
+    </div>
+
+    <div class="ready-banner" id="readyBanner">
+      <div>
+        <h3 id="readyTitle">Style DNA Ready</h3>
+        <p id="readySub">Review your contact sheet, download the style pack, or generate a new story prompt immediately.</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn primary sm" id="bannerDownloadZipBtn">Download Style Pack (.zip)</button>
+        <button class="btn sm" id="bannerGoStoryBtn">Create New Story &rarr;</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title"><span>Measured Forensics Summary</span><span id="fileNameBadge" style="font-size:12px;color:var(--muted)">No file loaded</span></div>
+      <div class="kpi-grid">
+        <div class="kpi"><div class="k-label">Auto-Detected Style</div><div class="k-val" id="kpiStyle" style="font-size:13.5px">—</div></div>
+        <div class="kpi"><div class="k-label">Resolution</div><div class="k-val" id="kpiRes">—</div></div>
+        <div class="kpi"><div class="k-label">Duration</div><div class="k-val" id="kpiDur">—</div></div>
+        <div class="kpi"><div class="k-label">Detected Shots</div><div class="k-val" id="kpiShots">—</div></div>
+        <div class="kpi"><div class="k-label">Cuts / Min (CPM)</div><div class="k-val" id="kpiCpm">—</div></div>
+        <div class="kpi"><div class="k-label">Est. Audio BPM</div><div class="k-val" id="kpiBpm">—</div></div>
+      </div>
+    </div>
+
+    <div class="two-col">
+      <div class="panel">
+        <div class="panel-title"><span>Reference Preview</span></div>
+        <video id="previewVideo" controls playsinline muted></video>
+      </div>
+      <div class="panel">
+        <div class="panel-title"><span>Cut-Delta &amp; Audio Energy Timeline</span><span style="font-size:11px;color:var(--muted)">Blue = Delta | Red = Cut | Green = Audio</span></div>
+        <canvas id="timelineCanvas" class="viz" width="680" height="136"></canvas>
+        <div class="panel-title" style="margin-top:14px;margin-bottom:6px"><span>Extracted Dominant Palette (Editable)</span></div>
+        <div class="palette-row" id="paletteRow"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- STEP 2: REVIEW & EXPORT PACK -->
+  <section id="step-pack" class="step-section">
+    <div class="panel">
+      <div class="panel-title">
+        <span>Style Pack Workspace</span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn primary sm" id="downloadZipBtn">Download Full Bundle (.zip)</button>
+          <button class="btn sm" id="goStoryBtn">Next: Create New Story &rarr;</button>
+        </div>
+      </div>
+
+      <div class="subtabs" id="packSubtabs">
+        <button class="subtab-btn active" data-sub="files">Export Files</button>
+        <button class="subtab-btn" data-sub="sheet">Contact Sheet PNG</button>
+        <button class="subtab-btn" data-sub="shots">Shot Director Table</button>
+      </div>
+
+      <div id="sub-files" class="sub-view active">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+          <button class="btn sm" id="downloadSpecBtn">STYLE_SPEC.md</button>
+          <button class="btn sm" id="downloadVideoMdBtn">VIDEO.md</button>
+          <button class="btn sm" id="downloadStarterBtn">rea_3d_starter.html</button>
+          <button class="btn sm" id="copyPreviewBtn">Copy Active Preview</button>
+        </div>
+        <div class="subtabs" id="exportTabs">
+          <button class="subtab-btn active" data-file="styleSpec">STYLE_SPEC.md</button>
+          <button class="subtab-btn" data-file="videoMd">VIDEO.md</button>
+          <button class="subtab-btn" data-file="starterHtml">rea_3d_starter.html</button>
+          <button class="subtab-btn" data-file="pipelineSh">render_and_mux.sh</button>
+        </div>
+        <div class="code-preview" id="exportPreview"></div>
+      </div>
+
+      <div id="sub-sheet" class="sub-view">
+        <div style="display:flex;justify-content:flex-end;margin-bottom:10px">
+          <button class="btn primary sm" id="downloadSheetBtn">Download Contact Sheet PNG</button>
+        </div>
+        <div class="sheet-wrap">
+          <canvas id="contactCanvas" width="1200" height="600"></canvas>
+        </div>
+      </div>
+
+      <div id="sub-shots" class="sub-view">
+        <div style="display:flex;justify-content:flex-end;margin-bottom:10px">
+          <button class="btn sm" id="addShotBtn">+ Add Shot</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Frame</th><th>Shot</th><th>Time</th><th>Script Beat</th><th>3D Props (`seen`)</th>
+                <th>Motion (`act`)</th><th>Camera (Measured)</th><th>Label</th><th>Connecting Bridge</th><th></th>
+              </tr>
+            </thead>
+            <tbody id="shotsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- STEP 3: CREATE NEW STORY PROMPT -->
+  <section id="step-story" class="step-section">
+    <div class="story-split">
+      <div>
+        <div class="panel">
+      <div class="panel-title">
+        <span>Create a New Story Using Your Locked Style Pack</span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <input type="file" id="zipInput" accept=".zip" style="display:none">
+          <button class="btn sm" id="loadZipBtn">Reload Saved rea_style_pack.zip</button>
+          <button class="btn primary sm" id="copyStoryPromptBtn">Copy Ready Prompt</button>
+          <button class="btn ok sm" id="downloadStoryPromptBtn">Download NEW_STORY_PROMPT.md</button>
+        </div>
+      </div>
+
+      <div class="chip-row" id="topicChips">
+        <span style="font-size:12px;color:var(--muted);align-self:center">Quick Ideas:</span>
+        <button class="chip" data-topic="Why Deep-Sea Fish Explode on the Surface">Deep-Sea Fish Pressure</button>
+        <button class="chip" data-topic="What Actually Happens Inside a Black Hole">Inside a Black Hole</button>
+        <button class="chip" data-topic="Why Planes Never Fly Over Tibet">Why Planes Avoid Tibet</button>
+        <button class="chip" data-topic="How a Mechanical Watch Keeps Time Without Batteries">Mechanical Watch 3D</button>
+      </div>
+
+      <div class="controls-grid">
+        <label class="field" style="grid-column: span 2;">New Video Topic / Title
+          <input type="text" id="storyTopic" value="Why Deep-Sea Fish Explode When Brought to the Surface" placeholder="Enter your new video topic...">
+        </label>
+        <label class="field">Target Video Length
+          <select id="storyDuration">
+            <option value="15">15s Demo Test (Best First Run)</option>
+            <option value="30">30s Punchy Short</option>
+            <option value="45">45s Standard Short</option>
+            <option value="60" selected>60s Full Viral Short</option>
+            <option value="90">90s Deep Explainer</option>
+            <option value="180">180s Mini Documentary</option>
+          </select>
+        </label>
+        <label class="field">Aspect Ratio &amp; Resolution
+          <select id="storyAspect">
+            <option value="9:16|1080x1920" selected>9:16 Vertical (1080x1920 — Shorts/Reels)</option>
+            <option value="16:9|1920x1080">16:9 Landscape (1920x1080 — YouTube)</option>
+            <option value="1:1|1080x1080">1:1 Square (1080x1080 — Social)</option>
+          </select>
+        </label>
+        <label class="field">Target AI Chatbot / Agent
+          <select id="storyAgent">
+            <option value="antigravity" selected>Antigravity / Claude Code / Codex (Full 3D Code + QA)</option>
+            <option value="general">Gemini / ChatGPT / Any AI Chat (Script + Single-File 3D)</option>
+            <option value="demo_first">Demo-First Mode (Build 12s QA Clip Before Full Video)</option>
+          </select>
+        </label>
+        <label class="field">Language &amp; Captions
+          <select id="storyLang">
+            <option value="English (EN)" selected>English (EN)</option>
+            <option value="Traditional Chinese (ZH_TW)">Traditional Chinese (ZH_TW)</option>
+            <option value="Simplified Chinese (ZH_CN)">Simplified Chinese (ZH_CN)</option>
+            <option value="Bilingual (EN + ZH_TW)">Bilingual (EN + ZH_TW)</option>
+          </select>
+        </label>
+        <label class="field">Narrative Tone &amp; Pacing
+          <select id="storyTone">
+            <option value="Fast Viral Hook (Match Reference CPM)" selected>Fast Viral Hook (Match Ref CPM)</option>
+            <option value="Suspenseful Documentary">Suspenseful Documentary</option>
+            <option value="Funny / Meme Explainer">Funny / Meme Explainer</option>
+            <option value="Calm Educational">Calm Educational</option>
+          </select>
+        </label>
+        <label class="field">3D Asset &amp; Engine Mode
+          <select id="storyEngine">
+            <option value="Hybrid Three.js r186 + Free CC0 Local Assets (Poly Haven / Quaternius / Kenney)" selected>Hybrid Three.js + Local CC0 Assets</option>
+            <option value="100% Procedural Three.js r186 (Zero External GLB Models)">100% Procedural Three.js (Zero Downloads)</option>
+            <option value="3D Three.js World + 2D Stylized Character Overlays">3D World + 2D Character Overlays</option>
+          </select>
+        </label>
+        <label class="field">VO-First Workflow Gate
+          <select id="storyVoGate">
+            <option value="two_gate" selected>Gate 1: Clean VO Script First &rarr; Stop &rarr; Gate 2: 3D Video (Recommended)</option>
+            <option value="vo_only">Gate 1 Only: Clean TTS-Ready VO Script + Beat Sheet</option>
+            <option value="video_from_vo">Gate 2 Only: Build 3D Video From Approved VO Script</option>
+          </select>
+        </label>
+        <label class="field">Audio &amp; Voiceover Pace
+          <select id="storyAudio">
+            <option value="2.6|Fast viral narration (~2.6 words/sec) for ElevenLabs/TTS + beat-sync cuts" selected>Fast Viral VO (~2.6 words/sec) + Beat-Sync</option>
+            <option value="2.2|Steady documentary narration (~2.2 words/sec) for ElevenLabs/TTS">Steady Doc VO (~2.2 words/sec)</option>
+            <option value="0|Visual-only captions + procedural Web Audio SFX (no VO)">No VO (Captions + SFX Only)</option>
+          </select>
+        </label>
+        <label class="field">Scene Transition &amp; Camera Continuity
+          <select id="storyContinuity">
+            <option value="spline_momentum" selected>Smooth Spline + Velocity Carryover (Zero Ragged Cuts)</option>
+            <option value="whip_portal">Whip-Pan Blur &amp; Dolly-Through Portals (Viral Energy)</option>
+            <option value="orbital_eyetrace">Orbital Arc Handoffs + Eye-Trace Anchoring (Doc)</option>
+          </select>
+        </label>
+        <label class="field" style="grid-column: span 2;">Opening Hook Idea (0–3s, Optional)
+          <input type="text" id="storyHook" value="" placeholder="Leave blank to let AI craft a viral 0–3s visual + spoken hook...">
+        </label>
+        <label class="field" style="grid-column: 1 / -1;">Key Facts or Must-Include Scenes (Optional)
+          <textarea id="storyNotes" rows="2" placeholder="Optional: paste bullet points or leave blank to let AI research & script automatically."></textarea>
+        </label>
+      </div>
+
+      <div class="kpi-grid" style="margin-top:14px">
+        <div class="kpi"><div class="k-label">Locked Style DNA</div><div class="k-val" id="storyRefName" style="font-size:13px">—</div></div>
+        <div class="kpi"><div class="k-label">Target Shots (Auto)</div><div class="k-val" id="storyTargetShots">—</div></div>
+        <div class="kpi"><div class="k-label">Avg Sec / Shot</div><div class="k-val" id="storySecPerShot">—</div></div>
+        <div class="kpi"><div class="k-label">Clean VO Budget</div><div class="k-val" id="storyVoWords">—</div></div>
+        <div class="kpi"><div class="k-label">Locked Palette</div><div class="k-val" id="storyPaletteMini" style="font-size:13px">—</div></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">
+        <span>Ready-to-Drop Master Prompt (Attach `rea_style_pack.zip` + Paste Into Any AI)</span>
+        <span style="font-size:12px;color:var(--ok);font-weight:600">Live synced</span>
+      </div>
+      <div class="code-preview" id="storyPromptPreview"></div>
+    </div>
+      </div>
+
+      <aside class="sim-card">
+        <div class="panel-title" style="margin-bottom:10px">
+          <span>Live 3D Style-DNA Preview</span>
+          <span class="pill" id="simAspectBadge">9:16 • 30 fps</span>
+        </div>
+        <div class="sim-stage-wrap">
+          <canvas id="sim3dCanvas" width="216" height="384"></canvas>
+        </div>
+        <div class="sim-controls">
+          <button class="btn sm primary" id="simPlayBtn">Pause</button>
+          <input type="range" id="simScrub" min="0" max="1000" value="0">
+        </div>
+        <div class="sim-meta">
+          <span id="simTimeReadout">t = 0.00s</span>
+          <span id="simCamReadout">Shot S01 • Dolly-In</span>
+        </div>
+        <button class="btn primary mega-cta" id="oneClickLaunchBtn">1-Click Copy Prompt + Download Pack (.zip)</button>
+        <p style="font-size:11.5px;color:var(--muted);text-align:center;margin-top:8px">Copies your tailored prompt &amp; downloads the 8-file ZIP ready to drop into Antigravity, Gemini, or Claude.</p>
+      </aside>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const CAMERA_MOVES = [
+    "Static Lock (FOV 45)", "Dolly-In (45->35 easeOut)", "Dolly-Out (35->50 easeInOut)",
+    "Truck Right (linear)", "Truck Left (linear)", "Pan Right (easeInOut)",
+    "Tilt Up (reveal)", "Pedestal Down", "Orbit / Arc 35deg", "Whip Pan (fast)",
+    "Crash Zoom (snap)", "Handheld Drift (subtle)"
+  ];
+  const LABELS = ["cg_3d", "code_render", "still_motion", "anim_2d", "live_action", "ai_video", "static_hold"];
+  const TRANSITIONS = [
+    "Match-on-Action (C1 Velocity Carryover)",
+    "Whip-Pan Blur Bridge (360° Shutter)",
+    "Dolly-Through Portal (FOV Ramp)",
+    "Orbital Arc Handoff (Tangential)",
+    "Eye-Trace Focal Anchor",
+    "Unified Centripetal Spline (Zero Cut)",
+    "Cross-Dissolve Blend",
+    "Fade to/from Black"
+  ];
+  const CONTINUITY_MODES = {
+    spline_momentum: {
+      name: "Continuous Centripetal Spline + C1 Momentum Carryover",
+      rule: "Connect related shots on a unified THREE.CatmullRomCurve3(waypoints, false, 'centripetal') sampled by arc-length getPointAt(u) (arcLengthDivisions=1000). Never ease camera velocity to zero at a transition cut; match Shot N exit velocity vector to Shot N+1 entry velocity using C1 Cubic Hermite time-warping (use MathUtils.smootherstep only for true C2 holds). Keep camera on one side of the 180-degree axis or arc visibly across it."
+    },
+    whip_portal: {
+      name: "Whip-Pan 360° Shutter Bridges + Dolly-Through Portals",
+      rule: "Peak camera pan/dolly speed across every shot boundary with directional sub-frame shutter accumulation (360-degree shutter) or push physically through a foreground occluder/portal (fade portal mesh before camera.near=0.1 to prevent clipping) with a smooth +8deg kinetic FOV ramp + camera.updateProjectionMatrix()."
+    },
+    orbital_eyetrace: {
+      name: "Orbital Arc Handoffs + Eye-Trace Focal Anchoring",
+      rule: "Maintain consistent orbital angular direction (CCW) and lock the primary lookAt focal anchor to the same screen-space region across cuts (Walter Murch Eye-Trace). Blend tangentially over 0.8-1.5s using dual position/lookAt centripetal splines and Quaternion.slerp for overhead moves to prevent gimbal flips."
+    }
+  };
+
+  const PRESETS = {
+    rick: { name: "Rick Clips (3D Stickman)", shader: "Low-poly 3D PBR room + crisp 2D billboard stickman sprites", captions: "Heavy Sans 68px, Yellow #FACC15 highlight, 5px Black Stroke, Y=70%" },
+    vox: { name: "Vox / Netflix Documentary", shader: "Paper-grain editorial 3D cards, orthographic map extrusions, subtle vignette", captions: "Editorial Sans 48px, Off-white #F8FAFC on dark translucent bar, Y=82%" },
+    pixel: { name: "Engineered Within (Pixel 3D)", shader: "Low-res nearest-neighbor pixelation pass + ordered Bayer dither + beat-pulse lighting", captions: "Pixel/Mono 54px, Cyan #38BDF8 + White, Y=76%" },
+    roblox: { name: "Viral Roblox Story", shader: "Blocky plastic PBR (roughness 0.35), bright HDRI sky, crisp contact shadows", captions: "Rounded Bold 66px, White #FFFFFF + Pop-in scale 0.1s, Y=72%" },
+    zack: { name: "Zack D. Films (Photoreal 3D)", shader: "Photoreal PBR + Poly Haven studio HDRI + rigged Quaternius anatomy cutaway", captions: "Clean Bold Sans 62px, White/Yellow keywords, Y=75%" },
+    fern: { name: "Fern (Long-Form 3D Doc)", shader: "Moody volumetric key/rim lighting, desaturated architectural PBR, slow dolly reveals", captions: "Minimal Subtitle 44px, Soft Gray/White, Y=85%" }
+  };
+
+  const state = {
+    file: null,
+    fileName: "demo_reference.mp4",
+    width: 1080,
+    height: 1920,
+    duration: 12.0,
+    targetFps: 30,
+    bpm: 124,
+    mood: "High-Contrast Dark Studio",
+    contrastRatio: "4.6:1",
+    edgeDensity: 0.14,
+    flatRatio: 0.42,
+    detectedStyleKey: "zack",
+    palette: { bg: "#0f172a", primary: "#2563eb", accent: "#60a5fa", text: "#f8fafc" },
+    deltas: [],
+    audioBins: [],
+    shots: [],
+    activeExportTab: "styleSpec"
+  };
+
+  const $ = (id) => document.getElementById(id);
+
+  function showToast(msg) {
+    const t = $("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(t._timer);
+    t._timer = setTimeout(() => t.classList.remove("show"), 2600);
+  }
+
+  function rgbToHex(r, g, b) {
+    return "#" + [r, g, b].map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("");
+  }
+
+  function getActivePreset() {
+    const sel = $("stylePreset").value;
+    const key = sel === "auto" ? state.detectedStyleKey : sel;
+    return PRESETS[key] || PRESETS.zack;
+  }
+
+  function autoClassifyStyle(w, h, dur, shotCount, avgLum, bpm) {
+    const cpm = dur > 0 ? (shotCount / dur) * 60 : 25;
+    const isLandscape = w > h;
+    if (isLandscape && avgLum < 105) return "fern";
+    if (isLandscape) return "vox";
+    if (avgLum > 160 && cpm >= 20) return "roblox";
+    if (bpm >= 122 && cpm >= 28) return "pixel";
+    if (cpm >= 32) return "zack";
+    return "rick";
+  }
+
+  // Theme switcher (White default, Black second option)
+  function applyTheme(theme) {
+    document.documentElement.setAttribute("data-theme", theme);
+    document.querySelectorAll("#themeToggle .theme-opt").forEach((b) => {
+      b.classList.toggle("active", b.dataset.theme === theme);
+    });
+    try { localStorage.setItem("aveslution_rea_theme", theme); } catch (_) {}
+  }
+  $("themeToggle").addEventListener("click", (e) => {
+    const btn = e.target.closest(".theme-opt");
+    if (btn) applyTheme(btn.dataset.theme);
+  });
+  try {
+    const saved = localStorage.getItem("aveslution_rea_theme");
+    if (saved === "dark" || saved === "light") applyTheme(saved);
+  } catch (_) {}
+
+  // Stepper navigation
+  function goToStep(step) {
+    document.querySelectorAll("#stepNav .step-btn").forEach((b) => b.classList.toggle("active", b.dataset.step === step));
+    document.querySelectorAll(".step-section").forEach((s) => s.classList.toggle("active", s.id === "step-" + step));
+    if (step === "pack") { renderContactSheet(); updateExportPreview(); }
+    if (step === "story") updateStoryPrompt();
+  }
+  $("stepNav").addEventListener("click", (e) => {
+    const btn = e.target.closest(".step-btn");
+    if (btn) goToStep(btn.dataset.step);
+  });
+
+  // Pack sub-tabs
+  $("packSubtabs").addEventListener("click", (e) => {
+    const btn = e.target.closest(".subtab-btn");
+    if (!btn) return;
+    document.querySelectorAll("#packSubtabs .subtab-btn").forEach((b) => b.classList.remove("active"));
+    document.querySelectorAll(".sub-view").forEach((v) => v.classList.remove("active"));
+    btn.classList.add("active");
+    $("sub-" + btn.dataset.sub).classList.add("active");
+    if (btn.dataset.sub === "sheet") renderContactSheet();
+  });
+
+  $("exportTabs").addEventListener("click", (e) => {
+    const btn = e.target.closest(".subtab-btn");
+    if (!btn) return;
+    document.querySelectorAll("#exportTabs .subtab-btn").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    state.activeExportTab = btn.dataset.file;
+    updateExportPreview();
+  });
+
+  // Advanced drawer toggle
+  $("advToggleBtn").addEventListener("click", () => {
+    const open = $("advDrawer").classList.toggle("open");
+    $("advToggleBtn").innerHTML = open ? "Advanced Settings &#9652;" : "Advanced Settings &#9662;";
+  });
+  $("cutThreshold").addEventListener("input", (e) => { $("cutThreshLabel").textContent = e.target.value + "%"; });
+  $("targetFps").addEventListener("change", (e) => { state.targetFps = Number(e.target.value); updateExportPreview(); updateStoryPrompt(); });
+  $("stylePreset").addEventListener("change", () => { refreshAllUI(); });
+
+  $("goStoryBtn").addEventListener("click", () => goToStep("story"));
+  $("bannerGoStoryBtn").addEventListener("click", () => goToStep("story"));
+  $("bannerDownloadZipBtn").addEventListener("click", () => triggerZipExport());
+
+  // Topic quick chips
+  $("topicChips").addEventListener("click", (e) => {
+    const chip = e.target.closest(".chip");
+    if (!chip) return;
+    $("storyTopic").value = chip.dataset.topic;
+    updateStoryPrompt();
+    showToast("Loaded topic: " + chip.dataset.topic);
+  });
+
+  // Drag & Drop video ingest
+  const dz = $("dropzone");
+  $("pickFileBtn").addEventListener("click", () => $("fileInput").click());
+  $("fileInput").addEventListener("change", (e) => {
+    if (e.target.files && e.target.files[0]) loadVideoFile(e.target.files[0]);
+  });
+  dz.addEventListener("dragover", (e) => { e.preventDefault(); dz.classList.add("dragover"); });
+  dz.addEventListener("dragleave", () => dz.classList.remove("dragover"));
+  dz.addEventListener("drop", (e) => {
+    e.preventDefault(); dz.classList.remove("dragover");
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) loadVideoFile(e.dataTransfer.files[0]);
+  });
+
+  function loadVideoFile(file) {
+    if (!file.type.startsWith("video/")) { showToast("Please upload a valid video file (.mp4, .webm, .mov)."); return; }
+    state.file = file;
+    state.fileName = file.name;
+    const vid = $("previewVideo");
+    vid.src = URL.createObjectURL(file);
+    vid.onloadedmetadata = () => {
+      state.width = vid.videoWidth || 1080;
+      state.height = vid.videoHeight || 1920;
+      state.duration = vid.duration || 10;
+      $("fileNameBadge").textContent = `${file.name} (${(file.size / 1048576).toFixed(2)} MB)`;
+      $("kpiRes").textContent = `${state.width}x${state.height}`;
+      $("kpiDur").textContent = `${state.duration.toFixed(1)}s`;
+      $("analyzeBtn").disabled = false;
+      $("statusLine").textContent = `Ready to analyze ${file.name}. Click "Run Offline Forensics" to extract its 3D style DNA.`;
+      showToast("Video loaded: " + file.name);
+    };
+  }
+
+  async function analyzeAudioOffline(file) {
+    try {
+      const buf = await file.arrayBuffer();
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      const ctx = new AudioCtx();
+      const audioBuf = await ctx.decodeAudioData(buf.slice(0));
+      const ch = audioBuf.getChannelData(0);
+      const bins = 96;
+      const step = Math.max(1, Math.floor(ch.length / bins));
+      const energy = [];
+      for (let i = 0; i < bins; i++) {
+        let sum = 0, start = i * step;
+        for (let j = 0; j < step; j += 8) sum += Math.abs(ch[start + j] || 0);
+        energy.push(sum / (step / 8));
+      }
+      const maxE = Math.max(...energy, 0.001);
+      const norm = energy.map((v) => v / maxE);
+      let peaks = 0;
+      for (let i = 1; i < norm.length - 1; i++) {
+        if (norm[i] > 0.55 && norm[i] > norm[i - 1] && norm[i] > norm[i + 1]) peaks++;
+      }
+      const rawBpm = Math.round((peaks / Math.max(audioBuf.duration, 1)) * 60);
+      const clampedBpm = rawBpm < 70 ? 110 : rawBpm > 175 ? 140 : rawBpm;
+      await ctx.close();
+      return { bpm: clampedBpm, bins: norm };
+    } catch (_) {
+      return { bpm: 0, bins: [] };
+    }
+  }
+
+  function seekVideo(video, time) {
+    return new Promise((resolve) => {
+      const onSeeked = () => { video.removeEventListener("seeked", onSeeked); resolve(); };
+      video.addEventListener("seeked", onSeeked);
+      video.currentTime = Math.min(time, Math.max(0, video.duration - 0.04));
+    });
+  }
+
+
+  // --- PRO-GRADE OFFLINE FORENSICS MATH (HSV Bhattacharyya, AdaptiveDetector, Optical Flow, K-Means++, Sobel) ---
+  function computeHsvHistAndStats(rgba, w, h) {
+    const hist = new Float32Array(64); // 32 H + 16 S + 16 V
+    const luma = new Float32Array(w * h);
+    const lumaBins = new Uint32Array(256);
+    let rSum = 0, gSum = 0, bSum = 0, ySum = 0, ySqSum = 0;
+    const n = w * h;
+    for (let i = 0; i < n; i++) {
+      const p = i * 4;
+      const r = rgba[p], g = rgba[p + 1], b = rgba[p + 2];
+      rSum += r; gSum += g; bSum += b;
+      const y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      luma[i] = y; ySum += y; ySqSum += y * y;
+      lumaBins[Math.min(255, Math.max(0, y | 0))]++;
+      const rn = r / 255, gn = g / 255, bn = b / 255;
+      const mx = Math.max(rn, gn, bn), mn = Math.min(rn, gn, bn), d = mx - mn;
+      let hh = 0;
+      if (d > 1e-5) {
+        if (mx === rn) hh = ((gn - bn) / d + (gn < bn ? 6 : 0)) / 6;
+        else if (mx === gn) hh = ((bn - rn) / d + 2) / 6;
+        else hh = ((rn - gn) / d + 4) / 6;
+      }
+      const ss = mx > 1e-5 ? d / mx : 0;
+      hist[Math.min(31, (hh * 32) | 0)]++;
+      hist[32 + Math.min(15, (ss * 16) | 0)]++;
+      hist[48 + Math.min(15, (mx * 16) | 0)]++;
+    }
+    for (let k = 0; k < 64; k++) hist[k] /= (n * 3);
+    const meanY = ySum / n;
+    const varY = Math.max(0, ySqSum / n - meanY * meanY);
+    // P10 & P90 luminance for Key-to-Fill contrast ratio
+    let acc = 0, p10 = 10, p90 = 220;
+    for (let b = 0; b < 256; b++) {
+      acc += lumaBins[b];
+      if (acc >= n * 0.10 && p10 === 10) p10 = Math.max(1, b);
+      if (acc >= n * 0.90) { p90 = Math.max(1, b); break; }
+    }
+    return { hist, luma, meanY, varY, p10, p90, meanRgb: (rSum + gSum + bSum) / (3 * n) };
+  }
+
+  function bhattacharyyaDist(h1, h2) {
+    let bc = 0;
+    for (let i = 0; i < h1.length; i++) bc += Math.sqrt(h1[i] * h2[i]);
+    return Math.sqrt(Math.max(0, 1 - Math.min(1, bc)));
+  }
+
+  // Sparse 8x8 block-matching optical flow -> affine decomposition (tx, ty, radial divergence)
+  function estimateCameraFlow(prevLuma, currLuma, w, h) {
+    const bs = 8, sr = 6;
+    const pts = [];
+    for (let by = bs * 2; by < h - bs * 2; by += bs * 2) {
+      for (let bx = bs * 2; bx < w - bs * 2; bx += bs * 2) {
+        let bestDx = 0, bestDy = 0, bestSad = 1e12, baseSad = 0;
+        for (let dy = -sr; dy <= sr; dy += 2) {
+          for (let dx = -sr; dx <= sr; dx += 2) {
+            let sad = 0;
+            for (let y = 0; y < bs; y += 2) {
+              const row1 = (by + y) * w + bx;
+              const row2 = (by + y + dy) * w + (bx + dx);
+              for (let x = 0; x < bs; x += 2) sad += Math.abs(prevLuma[row1 + x] - currLuma[row2 + x]);
+            }
+            if (dx === 0 && dy === 0) baseSad = sad;
+            if (sad < bestSad) { bestSad = sad; bestDx = dx; bestDy = dy; }
+          }
+        }
+        if (baseSad > 120) pts.push({ x: bx - w / 2, y: by - h / 2, u: bestDx, v: bestDy });
+      }
+    }
+    if (pts.length < 4) return { tx: 0, ty: 0, div: 0, mag: 0 };
+    const us = pts.map((p) => p.u).sort((a, b) => a - b);
+    const vs = pts.map((p) => p.v).sort((a, b) => a - b);
+    const tx = us[(us.length / 2) | 0], ty = vs[(vs.length / 2) | 0];
+    let num = 0, den = 0;
+    for (const p of pts) {
+      const rx = p.x, ry = p.y;
+      const du = p.u - tx, dv = p.v - ty;
+      num += rx * du + ry * dv;
+      den += rx * rx + ry * ry;
+    }
+    const div = den > 1 ? (2 * num) / den : 0; // radial divergence proxy (a1 + a4)
+    return { tx, ty, div, mag: Math.hypot(tx, ty) };
+  }
+
+  function classifyCameraFromFlow(flows) {
+    if (!flows.length) return "Static Lock (FOV 45)";
+    const avgTx = flows.reduce((a, f) => a + f.tx, 0) / flows.length;
+    const avgTy = flows.reduce((a, f) => a + f.ty, 0) / flows.length;
+    const avgDiv = flows.reduce((a, f) => a + f.div, 0) / flows.length;
+    let jitter = 0;
+    for (let i = 1; i < flows.length - 1; i++) {
+      jitter += Math.hypot(flows[i+1].tx - 2*flows[i].tx + flows[i-1].tx, flows[i+1].ty - 2*flows[i].ty + flows[i-1].ty);
+    }
+    const avgJitter = jitter / Math.max(1, flows.length - 2);
+    if (avgDiv > 0.018) return "Dolly-In (45->35 easeOut)";
+    if (avgDiv < -0.018) return "Dolly-Out (35->50 easeInOut)";
+    if (Math.abs(avgTx) > 1.3 && Math.abs(avgTx) >= Math.abs(avgTy)) return avgTx > 0 ? "Truck Left (linear)" : "Truck Right (linear)";
+    if (Math.abs(avgTy) > 1.3) return avgTy > 0 ? "Tilt Up (reveal)" : "Pedestal Down";
+    if (avgJitter > 1.8) return "Handheld Drift (subtle)";
+    return "Static Lock (FOV 45)";
+  }
+
+  function computeSobelAndFlat(luma, w, h) {
+    let edges = 0, flat = 0, total = 0;
+    for (let y = 1; y < h - 1; y++) {
+      for (let x = 1; x < w - 1; x++) {
+        const idx = y * w + x;
+        const gx = -luma[idx - w - 1] + luma[idx - w + 1] - 2 * luma[idx - 1] + 2 * luma[idx + 1] - luma[idx + w - 1] + luma[idx + w + 1];
+        const gy = -luma[idx - w - 1] - 2 * luma[idx - w] - luma[idx - w + 1] + luma[idx + w - 1] + 2 * luma[idx + w] + luma[idx + w + 1];
+        const mag = Math.hypot(gx, gy);
+        if (mag > 48) edges++;
+        if (mag <= 4) flat++;
+        total++;
+      }
+    }
+    return { edgeDensity: edges / Math.max(1, total), flatRatio: flat / Math.max(1, total) };
+  }
+
+  // K-Means++ (Arthur & Vassilvitskii) on sampled RGB pixels -> 4 dominant palette colors
+  function kMeansPalette(samples) {
+    if (samples.length < 8) return { bg: "#0f172a", primary: "#2563eb", accent: "#60a5fa", text: "#f8fafc" };
+    const K = 4;
+    const centroids = [samples[0].slice()];
+    for (let c = 1; c < K; c++) {
+      let best = samples[0], maxD = -1;
+      for (const s of samples) {
+        let minD = 1e12;
+        for (const cen of centroids) {
+          const d = (s[0]-cen[0])**2 + (s[1]-cen[1])**2 + (s[2]-cen[2])**2;
+          if (d < minD) minD = d;
+        }
+        if (minD > maxD) { maxD = minD; best = s; }
+      }
+      centroids.push(best.slice());
+    }
+    const counts = new Uint32Array(K);
+    for (let iter = 0; iter < 8; iter++) {
+      const sums = Array.from({ length: K }, () => [0, 0, 0]);
+      counts.fill(0);
+      for (const s of samples) {
+        let bi = 0, bd = 1e12;
+        for (let k = 0; k < K; k++) {
+          const d = (s[0]-centroids[k][0])**2 + (s[1]-centroids[k][1])**2 + (s[2]-centroids[k][2])**2;
+          if (d < bd) { bd = d; bi = k; }
+        }
+        sums[bi][0] += s[0]; sums[bi][1] += s[1]; sums[bi][2] += s[2]; counts[bi]++;
+      }
+      for (let k = 0; k < K; k++) {
+        if (counts[k] > 0) centroids[k] = [sums[k][0]/counts[k], sums[k][1]/counts[k], sums[k][2]/counts[k]];
+      }
+    }
+    const ranked = centroids.map((c, i) => ({
+      rgb: c, count: counts[i],
+      lum: 0.2126*c[0] + 0.7152*c[1] + 0.0722*c[2],
+      sat: Math.max(c[0], c[1], c[2]) - Math.min(c[0], c[1], c[2])
+    }));
+    const byLum = [...ranked].sort((a, b) => a.lum - b.lum);
+    const bySat = [...ranked].sort((a, b) => b.sat - a.sat);
+    const bgC = byLum[0].rgb;
+    const accentC = bySat[0].rgb;
+    const primaryC = ranked.sort((a, b) => b.count - a.count)[0].rgb;
+    const avgLum = ranked.reduce((a, r) => a + r.lum, 0) / K;
+    return {
+      bg: rgbToHex(bgC[0], bgC[1], bgC[2]),
+      primary: rgbToHex(primaryC[0], primaryC[1], primaryC[2]),
+      accent: rgbToHex(accentC[0], accentC[1], accentC[2]),
+      text: avgLum > 145 ? "#0f172a" : "#f8fafc"
+    };
+  }
+
+  $("analyzeBtn").addEventListener("click", async () => {
+    if (!state.file) return;
+    const vid = $("previewVideo");
+    const fps = Number($("sampleFps").value) || 3;
+    const thresh = (Number($("cutThreshold").value) || 22) / 100;
+    const dur = Math.min(state.duration, 180);
+    const totalSamples = Math.max(2, Math.floor(dur * fps));
+
+    $("analyzeBtn").disabled = true;
+    $("progressWrap").style.display = "block";
+    $("progressBar").style.width = "4%";
+    $("statusLine").textContent = "Analyzing audio track offline...";
+
+    const audioRes = await analyzeAudioOffline(state.file);
+    state.bpm = audioRes.bpm;
+    state.audioBins = audioRes.bins;
+
+    const work = document.createElement("canvas");
+    work.width = 160;
+    work.height = Math.max(90, Math.round(160 * (state.height / Math.max(1, state.width))));
+    const wctx = work.getContext("2d", { willReadFrequently: true });
+
+    const thumbCanvas = document.createElement("canvas");
+    thumbCanvas.width = 320;
+    thumbCanvas.height = Math.round(320 * (state.height / Math.max(1, state.width)));
+    const tctx = thumbCanvas.getContext("2d");
+
+    const framesMeta = [];
+    const paletteSamples = [];
+    let p10Sum = 0, p90Sum = 0, lumSum = 0, edgeSum = 0, flatSum = 0;
+
+    for (let i = 0; i < totalSamples; i++) {
+      const t = i / fps;
+      await seekVideo(vid, t);
+      wctx.drawImage(vid, 0, 0, work.width, work.height);
+      const rgba = wctx.getImageData(0, 0, work.width, work.height).data;
+      const stats = computeHsvHistAndStats(rgba, work.width, work.height);
+      const bhatt = i > 0 ? bhattacharyyaDist(framesMeta[i - 1].hist, stats.hist) : 0;
+      const flow = i > 0 ? estimateCameraFlow(framesMeta[i - 1].luma, stats.luma, work.width, work.height) : { tx: 0, ty: 0, div: 0, mag: 0 };
+      const sf = (i % 2 === 0) ? computeSobelAndFlat(stats.luma, work.width, work.height) : { edgeDensity: 0.12, flatRatio: 0.35 };
+      p10Sum += stats.p10; p90Sum += stats.p90; lumSum += stats.meanY;
+      edgeSum += sf.edgeDensity; flatSum += sf.flatRatio;
+
+      for (let p = 0; p < rgba.length; p += 192) {
+        if (paletteSamples.length < 1800) paletteSamples.push([rgba[p], rgba[p + 1], rgba[p + 2]]);
+      }
+
+      tctx.drawImage(vid, 0, 0, thumbCanvas.width, thumbCanvas.height);
+      const thumbUrl = thumbCanvas.toDataURL("image/jpeg", 0.80);
+      framesMeta.push({ t, hist: stats.hist, luma: stats.luma, meanRgb: stats.meanRgb, varY: stats.varY, bhatt, flow, edgeDensity: sf.edgeDensity, flatRatio: sf.flatRatio, thumbUrl });
+
+      $("progressBar").style.width = Math.round(((i + 1) / totalSamples) * 100) + "%";
+      $("statusLine").textContent = `HSV + Optical Flow scan ${i + 1}/${totalSamples} (t=${t.toFixed(1)}s)...`;
+    }
+
+    // PySceneDetect AdaptiveDetector centered sliding-window + flash suppression + transition classification
+    const adaptRatioThresh = 1.45 + (thresh * 3.5); // maps sensitivity slider cleanly
+    const deltas = [];
+    const cutIndices = [0];
+    const cutTransitions = ["Match-on-Action (C1 Velocity Carryover)"];
+
+    for (let i = 0; i < framesMeta.length; i++) {
+      const sVal = framesMeta[i].bhatt;
+      let nSum = 0, nCnt = 0;
+      for (let w = -2; w <= 2; w++) {
+        if (w === 0 || i + w < 0 || i + w >= framesMeta.length) continue;
+        nSum += framesMeta[i + w].bhatt; nCnt++;
+      }
+      const localMean = nCnt ? nSum / nCnt : 0.05;
+      const ratio = localMean > 0.005 ? sVal / localMean : (sVal >= thresh ? 10 : 0);
+      const lastCutIdx = cutIndices[cutIndices.length - 1];
+      const minGapOk = (framesMeta[i].t - framesMeta[lastCutIdx].t) >= 0.7;
+
+      // Flash suppression: reject single-frame strobe if pre-flash & post-flash histograms match
+      const isFlashStrobe = i >= 2 && i + 2 < framesMeta.length && bhattacharyyaDist(framesMeta[i - 2].hist, framesMeta[i + 2].hist) < 0.16;
+      const isFadeBlack = framesMeta[i].meanRgb <= 14 && (i === 0 || framesMeta[i - 1].meanRgb > 18);
+      const isDissolve = i >= 2 && sVal > thresh * 0.55 && framesMeta[i - 1].bhatt > thresh * 0.55 && framesMeta[i].varY < framesMeta[i - 1].varY * 0.88;
+
+      let isCut = false, transLabel = "Match-on-Action (C1 Velocity Carryover)";
+      if (i > 0 && minGapOk && !isFlashStrobe) {
+        if (isFadeBlack) { isCut = true; transLabel = "Fade to/from Black"; }
+        else if (ratio >= adaptRatioThresh && sVal >= thresh * 0.65) {
+          isCut = true;
+          const fl = framesMeta[i].flow;
+          if (Math.abs(fl.tx) > 2.2) transLabel = "Whip-Pan Blur Bridge (360° Shutter)";
+          else if (Math.abs(fl.div) > 0.025) transLabel = "Dolly-Through Portal (FOV Ramp)";
+          else transLabel = "Match-on-Action (C1 Velocity Carryover)";
+        } else if (isDissolve) {
+          isCut = true; transLabel = "Cross-Dissolve Blend";
+        }
+      }
+      if (isCut) { cutIndices.push(i); cutTransitions.push(transLabel); }
+      deltas.push({ t: framesMeta[i].t, diff: sVal, isCut });
+    }
+
+    state.deltas = deltas;
+    state.shots = cutIndices.map((ci, idx) => {
+      const nextCi = idx < cutIndices.length - 1 ? cutIndices[idx + 1] : framesMeta.length;
+      const seg = framesMeta.slice(ci, nextCi);
+      const camMove = classifyCameraFromFlow(seg.map((x) => x.flow));
+      const avgFlat = seg.reduce((a, x) => a + x.flatRatio, 0) / Math.max(1, seg.length);
+      const avgEdge = seg.reduce((a, x) => a + x.edgeDensity, 0) / Math.max(1, seg.length);
+      const shotLabel = avgFlat > 0.52 && avgEdge > 0.08 ? "code_render" : avgFlat > 0.28 ? "cg_3d" : "live_action";
+      const endT = idx < cutIndices.length - 1 ? framesMeta[nextCi].t : dur;
+      return {
+        id: "S" + String(idx + 1).padStart(2, "0"),
+        start: Number(framesMeta[ci].t.toFixed(2)),
+        end: Number(endT.toFixed(2)),
+        script: idx === 0 ? "Visual hook + opening line" : `Beat ${idx + 1} explanation / reveal`,
+        seen: shotLabel === "code_render" ? "3D UI cards / kinetic graphics" : "3D hero subject + environment props",
+        act: camMove.includes("Static") ? "Focused hero motion + subtle parallax" : "Continuous camera-linked motion",
+        camera: camMove,
+        label: shotLabel,
+        transition: cutTransitions[idx] || "Match-on-Action (C1 Velocity Carryover)",
+        thumb: framesMeta[Math.min(framesMeta.length - 1, ci + Math.floor(seg.length / 2))].thumbUrl
+      };
+    });
+
+    const avgLum = lumSum / Math.max(1, framesMeta.length);
+    const kfRatio = (p90Sum / Math.max(1, p10Sum)).toFixed(1);
+    state.contrastRatio = `${kfRatio}:1`;
+    state.edgeDensity = Number((edgeSum / Math.max(1, framesMeta.length)).toFixed(3));
+    state.flatRatio = Number((flatSum / Math.max(1, framesMeta.length)).toFixed(3));
+    state.palette = kMeansPalette(paletteSamples);
+    state.mood = Number(kfRatio) >= 4.0 && avgLum < 110 ? `Dramatic Low-Key (${kfRatio}:1)` : avgLum > 150 ? `Bright High-Key (${kfRatio}:1)` : `Balanced Cinematic PBR (${kfRatio}:1)`;
+    state.detectedStyleKey = autoClassifyStyle(state.width, state.height, dur, state.shots.length, avgLum, state.bpm);
+
+    $("analyzeBtn").disabled = false;
+    $("statusLine").textContent = `Complete! HSV + Optical Flow detected ${state.shots.length} shots, ${state.contrastRatio} contrast, and ${getActivePreset().name}.`;
+    $("readyTitle").textContent = `Precision Style DNA Ready: ${getActivePreset().name}`;
+    $("readySub").textContent = `${state.shots.length} shots (real optical-flow cameras + K-Means++ palette + ${state.contrastRatio} contrast). Ready to export or build a smooth-transition story.`;
+    $("readyBanner").classList.add("show");
+    refreshAllUI();
+    showToast("Precision Forensics complete!");
+  });
+
+  function makeDemoThumb(title, bgHex, accentHex, idx) {
+    const c = document.createElement("canvas");
+    c.width = 320; c.height = 180;
+    const ctx = c.getContext("2d");
+    const grad = ctx.createLinearGradient(0, 0, 320, 180);
+    grad.addColorStop(0, bgHex); grad.addColorStop(1, "#05070c");
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, 320, 180);
+    ctx.strokeStyle = "rgba(96,165,250,0.25)"; ctx.lineWidth = 1;
+    for (let x = 0; x <= 320; x += 32) { ctx.beginPath(); ctx.moveTo(x, 120); ctx.lineTo(160 + (x - 160) * 2.2, 180); ctx.stroke(); }
+    for (let y = 120; y <= 180; y += 15) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(320, y); ctx.stroke(); }
+    ctx.fillStyle = accentHex; ctx.fillRect(128 + idx * 8, 44, 64, 64);
+    ctx.fillStyle = "rgba(255,255,255,0.22)"; ctx.fillRect(128 + idx * 8, 44, 64, 18);
+    ctx.fillStyle = "#f8fafc"; ctx.font = "bold 13px sans-serif"; ctx.fillText(title, 14, 24);
+    return c.toDataURL("image/jpeg", 0.85);
+  }
+
+  $("loadDemoBtn").addEventListener("click", () => {
+    state.file = null;
+    state.fileName = "demo_viral_3d_short.mp4";
+    state.width = 1080; state.height = 1920; state.duration = 12.0; state.bpm = 128;
+    state.mood = "High-Contrast Dark Studio";
+    state.detectedStyleKey = "zack";
+    state.palette = { bg: "#0f172a", primary: "#2563eb", accent: "#60a5fa", text: "#f8fafc" };
+    state.deltas = Array.from({ length: 24 }, (_, i) => ({
+      t: i * 0.5,
+      diff: [0.05,0.08,0.09,0.07,0.42,0.11,0.09,0.08,0.06,0.39,0.10,0.08,0.07,0.09,0.46,0.12,0.08,0.07,0.06,0.35,0.09,0.08,0.07,0.05][i],
+      isCut: [4, 9, 14, 19].includes(i)
+    }));
+    state.audioBins = Array.from({ length: 64 }, (_, i) => 0.25 + 0.65 * Math.abs(Math.sin(i * 0.65)));
+    state.shots = [
+      { id: "S01", start: 0.0, end: 2.0, script: "Hook: Nobody talks about how this 3D trick works.", seen: "Hero 3D cube + dark studio floor + rim light", act: "Fast drop-in + bounce settle", camera: "Dolly-In (45->35 easeOut)", label: "cg_3d", transition: "Match-on-Action (C1 Velocity Carryover)", thumb: makeDemoThumb("S01 HOOK", "#0f172a", "#60a5fa", 0) },
+      { id: "S02", start: 2.0, end: 4.5, script: "First, strip every scene into pure timestamps.", seen: "Floating timeline cards + glowing cut markers", act: "Cards fan out sequentially", camera: "Truck Right (linear)", label: "code_render", transition: "Whip-Pan Blur Bridge (360° Shutter)", thumb: makeDemoThumb("S02 TIMELINE", "#172554", "#3b82f6", 1) },
+      { id: "S03", start: 4.5, end: 7.0, script: "Next, lock lighting and PBR materials in Three.js.", seen: "Metallic sphere + HDRI studio reflections", act: "Slow 360 turntable spin", camera: "Orbit / Arc 35deg", label: "cg_3d", transition: "Dolly-Through Portal (FOV Ramp)", thumb: makeDemoThumb("S03 PBR LOOK", "#1e1b4b", "#f59e0b", 2) },
+      { id: "S04", start: 7.0, end: 9.5, script: "Run a critique pass to catch clipping frames.", seen: "Split-screen QA contact sheet overlay", act: "Callout boxes highlight fixes", camera: "Static Lock (FOV 45)", label: "code_render", transition: "Eye-Trace Focal Anchor", thumb: makeDemoThumb("S04 CRITIQUE", "#0f172a", "#34d399", 3) },
+      { id: "S05", start: 9.5, end: 12.0, script: "Export lossless frames straight to FFmpeg MP4.", seen: "Final hero render + callout badge", act: "Final dramatic zoom punch-in", camera: "Crash Zoom (snap)", label: "cg_3d", transition: "Match-on-Action (C1 Velocity Carryover)", thumb: makeDemoThumb("S05 PAYOFF", "#1e293b", "#60a5fa", 4) }
+    ];
+    $("fileNameBadge").textContent = "demo_viral_3d_short.mp4 (Built-in Demo)";
+    $("readyTitle").textContent = `Demo Style DNA Ready: ${getActivePreset().name}`;
+    $("readySub").textContent = "5 shots loaded. Explore Review & Export Pack or jump straight to Create New Story.";
+    $("readyBanner").classList.add("show");
+    refreshAllUI();
+    showToast("Built-in Demo Pack loaded!");
+  });
+
+  function refreshAllUI() {
+    const cpm = state.duration > 0 ? ((state.shots.length / state.duration) * 60).toFixed(1) : "0";
+    $("kpiStyle").textContent = getActivePreset().name;
+    $("kpiRes").textContent = `${state.width}x${state.height}`;
+    $("kpiDur").textContent = `${state.duration.toFixed(1)}s`;
+    $("kpiShots").textContent = String(state.shots.length);
+    $("kpiCpm").textContent = cpm;
+    $("kpiBpm").textContent = state.bpm ? String(state.bpm) : "Silent";
+    renderTimelineChart();
+    renderPaletteSwatches();
+    renderShotsTable();
+    renderContactSheet();
+    updateExportPreview();
+    updateStoryPrompt();
+  }
+
+  function renderTimelineChart() {
+    const c = $("timelineCanvas"), ctx = c.getContext("2d"), W = c.width, H = c.height;
+    ctx.fillStyle = "#0f172a"; ctx.fillRect(0, 0, W, H);
+    if (state.audioBins.length) {
+      const bw = W / state.audioBins.length;
+      ctx.fillStyle = "rgba(52, 211, 153, 0.30)";
+      state.audioBins.forEach((v, i) => { const bh = v * (H * 0.65); ctx.fillRect(i * bw, H - bh, Math.max(1, bw - 1), bh); });
+    }
+    if (state.deltas.length) {
+      ctx.strokeStyle = "#60a5fa"; ctx.lineWidth = 2; ctx.beginPath();
+      state.deltas.forEach((d, i) => {
+        const x = (i / Math.max(1, state.deltas.length - 1)) * W;
+        const y = H - Math.min(1, d.diff * 1.8) * (H - 18) - 8;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+      state.deltas.forEach((d, i) => {
+        if (!d.isCut) return;
+        const x = (i / Math.max(1, state.deltas.length - 1)) * W;
+        ctx.strokeStyle = "#f87171"; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+      });
+    }
+  }
+
+  function renderPaletteSwatches() {
+    const row = $("paletteRow"); row.innerHTML = "";
+    Object.entries(state.palette).forEach(([key, hex]) => {
+      const el = document.createElement("div");
+      el.className = "swatch";
+      el.innerHTML = `<input type="color" value="${hex}" data-key="${key}"><span>${key.toUpperCase()}</span><code>${hex}</code>`;
+      el.querySelector("input").addEventListener("input", (e) => {
+        state.palette[key] = e.target.value;
+        el.querySelector("code").textContent = e.target.value;
+        updateExportPreview(); updateStoryPrompt();
+      });
+      row.appendChild(el);
+    });
+  }
+
+  function renderShotsTable() {
+    const tbody = $("shotsBody"); tbody.innerHTML = "";
+    state.shots.forEach((s, idx) => {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td>${s.thumb ? `<img class="thumb-mini" src="${s.thumb}" alt="${s.id}">` : "—"}</td>
+        <td><strong>${s.id}</strong></td>
+        <td style="font-family:var(--mono);white-space:nowrap">${s.start}–${s.end}s</td>
+        <td><input type="text" data-k="script" value="${s.script.replace(/"/g, "&quot;")}"></td>
+        <td><input type="text" data-k="seen" value="${s.seen.replace(/"/g, "&quot;")}"></td>
+        <td><input type="text" data-k="act" value="${s.act.replace(/"/g, "&quot;")}"></td>
+        <td><select data-k="camera">${CAMERA_MOVES.map((m) => `<option ${m === s.camera ? "selected" : ""}>${m}</option>`).join("")}</select></td>
+        <td><select data-k="label">${LABELS.map((l) => `<option ${l === s.label ? "selected" : ""}>${l}</option>`).join("")}</select></td>
+        <td><select data-k="transition">${TRANSITIONS.map((trv) => `<option ${trv === s.transition ? "selected" : ""}>${trv}</option>`).join("")}</select></td>
+        <td><button class="btn danger sm" data-del="${idx}" style="padding:4px 8px">&#10005;</button></td>
+      `;
+      tr.querySelectorAll("input, select").forEach((inp) => {
+        inp.addEventListener("change", (e) => { state.shots[idx][e.target.dataset.k] = e.target.value; updateExportPreview(); updateStoryPrompt(); });
+      });
+      tr.querySelector("[data-del]").addEventListener("click", () => {
+        state.shots.splice(idx, 1);
+        state.shots.forEach((item, n) => { item.id = "S" + String(n + 1).padStart(2, "0"); });
+        refreshAllUI();
+      });
+      tbody.appendChild(tr);
+    });
+  }
+
+  $("addShotBtn").addEventListener("click", () => {
+    const lastEnd = state.shots.length ? state.shots[state.shots.length - 1].end : 0;
+    const n = state.shots.length + 1;
+    state.shots.push({
+      id: "S" + String(n).padStart(2, "0"), start: Number(lastEnd.toFixed(2)), end: Number((lastEnd + 2.5).toFixed(2)),
+      script: "New narration beat", seen: "3D scene elements", act: "Animated action",
+      camera: CAMERA_MOVES[0], label: "cg_3d", transition: "Match-on-Action (C1 Velocity Carryover)",
+      thumb: makeDemoThumb("S" + String(n).padStart(2, "0"), state.palette.bg, state.palette.accent, n)
+    });
+    refreshAllUI();
+  });
+
+  function renderContactSheet() {
+    const c = $("contactCanvas"), ctx = c.getContext("2d");
+    const cols = 4, count = Math.max(1, state.shots.length), rows = Math.ceil(count / cols);
+    const cellW = 280, cellH = 175, pad = 16, headerH = 60;
+    c.width = cols * cellW + (cols + 1) * pad;
+    c.height = headerH + rows * cellH + (rows + 1) * pad;
+
+    ctx.fillStyle = "#0f172a"; ctx.fillRect(0, 0, c.width, c.height);
+    // Branded AvEsLuTion header stamp
+    ctx.fillStyle = "#60a5fa"; ctx.fillRect(pad, 18, 6, 26);
+    ctx.fillStyle = "#ffffff"; ctx.font = "bold 18px sans-serif";
+    ctx.fillText(`AvEsLuTion — REA Video Contact Sheet | ${getActivePreset().name}`, pad + 16, 35);
+    ctx.fillStyle = "#94a3b8"; ctx.font = "12px monospace";
+    ctx.fillText(`${state.fileName} | ${state.width}x${state.height} | ${state.duration.toFixed(1)}s | ${state.shots.length} shots | ${state.bpm ? state.bpm + " BPM" : "Silent"}`, pad + 16, 52);
+
+    state.shots.forEach((s, i) => {
+      const col = i % cols, row = Math.floor(i / cols);
+      const x = pad + col * (cellW + pad), y = headerH + pad + row * (cellH + pad);
+      ctx.fillStyle = "#181e2d"; ctx.fillRect(x, y, cellW, cellH);
+      ctx.strokeStyle = "#334155"; ctx.strokeRect(x, y, cellW, cellH);
+      if (s.thumb) {
+        const img = new Image();
+        img.onload = () => { ctx.drawImage(img, x + 6, y + 6, cellW - 12, cellH - 36); };
+        img.src = s.thumb;
+      }
+      ctx.fillStyle = "#60a5fa"; ctx.font = "bold 12px monospace";
+      ctx.fillText(`${s.id} | ${s.start}s–${s.end}s | ${s.label}`, x + 8, y + cellH - 10);
+    });
+  }
+
+  function buildStyleSpecMd() {
+    const preset = getActivePreset();
+    const cpm = state.duration > 0 ? ((state.shots.length / state.duration) * 60).toFixed(1) : "0";
+    const rows = state.shots.map((s) => `| ${s.id} | ${s.start}–${s.end}s | ${s.script} | ${s.seen} | ${s.act} | ${s.camera} | ${s.transition} |`).join("\n");
+    return `# STYLE_SPEC: ${preset.name} (AvEsLuTion — REA Video)
+- **Reference File:** \`${state.fileName}\`
+- **Format:** ${state.width}x${state.height}, ${state.targetFps} fps, ${state.duration.toFixed(1)}s, ${cpm} cuts/min
+- **Audio & Lighting DNA:** ${state.bpm ? state.bpm + " BPM" : "Silent"} | ${state.mood} | Key-to-Fill \`${state.contrastRatio}\` | Edge/Flat \`${state.edgeDensity}/${state.flatRatio}\`
+
+## 1. Visual & Shader Lock (Three.js r186)
+- **Palette:** BG \`${state.palette.bg}\` | Primary \`${state.palette.primary}\` | Accent \`${state.palette.accent}\` | Text \`${state.palette.text}\`
+- **Materials & Post:** ${preset.shader}
+- **2D Captions:** ${preset.captions}
+
+## 2. Shot-by-Shot Direction Table
+| Shot | Time (t) | Script Beat | \`seen\` (3D Props) | \`act\` (Motion) | Camera (\`shot-director\`) | Transition |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+${rows}
+`;
+  }
+
+  function buildVideoMd() {
+    const lines = state.shots.map((s) => `- **${s.id}** (${s.start}s–${s.end}s) | made~: \`${s.label}\` | camera: ${s.camera} | seen: ${s.seen} | act: ${s.act} | story: ${s.script}`).join("\n");
+    return `---
+brand: "AvEsLuTion — REA Video"
+source: "${state.fileName}"
+style: "${getActivePreset().name}"
+resolution: "${state.width}x${state.height}"
+duration_s: ${state.duration.toFixed(2)}
+shots: ${state.shots.length}
+bpm: ${state.bpm}
+---
+
+# VIDEO.md — Offline Forensic Breakdown
+
+## Overview
+- **Mood:** ${state.mood}
+- **Palette:** BG ${state.palette.bg}, Primary ${state.palette.primary}, Accent ${state.palette.accent}
+- **Contact Sheet:** \`storyboard_contact_sheet.png\`
+
+## Timeline (\`video/timeline.md\`)
+${lines}
+`;
+  }
+
+  function buildStarterHtml() {
+    const timelineJson = JSON.stringify(state.shots.map(({ thumb, ...rest }) => rest), null, 2);
+    return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>AvEsLuTion REA 3D Scene — ${state.fileName}</title>
+<style>html,body{margin:0;padding:0;background:${state.palette.bg};overflow:hidden;}#caption{position:fixed;left:8%;right:8%;bottom:16%;text-align:center;font:800 42px sans-serif;color:${state.palette.text};text-shadow:0 4px 14px rgba(0,0,0,0.85);}</style>
+</head>
+<body>
+<canvas id="stage" width="${state.width}" height="${state.height}"></canvas>
+<div id="caption"></div>
+<script type="module">
+export const SHOTS = ${timelineJson};
+export const PALETTE = ${JSON.stringify(state.palette)};
+const canvas = document.getElementById('stage'), ctx = canvas.getContext('2d'), captionEl = document.getElementById('caption');
+window.__ready = true;
+window.__renderFrame = (t) => {
+  const shot = SHOTS.find(s => t >= s.start && t < s.end) || SHOTS[SHOTS.length - 1];
+  const p = Math.min(1, Math.max(0, (t - shot.start) / Math.max(0.01, shot.end - shot.start)));
+  ctx.fillStyle = PALETTE.bg; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = PALETTE.accent; const sz = 180 + Math.sin(p * Math.PI) * 60;
+  ctx.fillRect((canvas.width - sz) / 2, (canvas.height - sz) / 2, sz, sz);
+  captionEl.textContent = shot ? shot.script : '';
+};
+window.__renderFrame(0);
+<\/script>
+</body>
+</html>`;
+  }
+
+  function buildPipelineSh() {
+    return `#!/usr/bin/env bash
+set -euo pipefail
+FPS=${state.targetFps}
+ffmpeg -y -framerate $FPS -i out/frames/frame_%05d.png -i assets/audio/master_mix.wav \\
+  -c:v libx264 -crf 18 -pix_fmt yuv420p -c:a aac -b:a 192k out/final_video.mp4
+`;
+  }
+
+  function buildNewStoryPrompt() {
+    const preset = getActivePreset();
+    const topic = ($("storyTopic").value || "Untitled 3D Story").trim();
+    const dur = Number($("storyDuration").value) || 60;
+    const [aspect, res] = ($("storyAspect").value || "9:16|1080x1920").split("|");
+    const agentMode = $("storyAgent").value;
+    const lang = $("storyLang").value;
+    const tone = $("storyTone").value;
+    const engine = $("storyEngine").value;
+    const [wpsStr, audioPlan] = ($("storyAudio").value || "2.6|Fast viral narration").split("|");
+    const wps = Number(wpsStr) || 0;
+    const voGate = $("storyVoGate").value || "two_gate";
+    const hook = ($("storyHook").value || "").trim();
+    const notes = ($("storyNotes").value || "").trim();
+    const cont = CONTINUITY_MODES[$("storyContinuity").value] || CONTINUITY_MODES.spline_momentum;
+
+    const refCpm = state.duration > 0 ? (state.shots.length / state.duration) * 60 : 25;
+    const targetShots = Math.max(4, Math.round((refCpm / 60) * dur));
+    const secPerShot = (dur / targetShots).toFixed(2);
+    const targetWords = wps > 0 ? Math.round(dur * wps) : 0;
+    const camSet = [...new Set(state.shots.map((x) => x.camera))].slice(0, 6).join(", ") || "Dolly-In, Truck, Orbit, Crash Zoom";
+    const transSet = [...new Set(state.shots.map((x) => x.transition))].slice(0, 5).join(", ") || "Match-on-Action, Whip-Pan Blur, Dolly-Through";
+
+    $("storyRefName").textContent = state.fileName;
+    $("storyTargetShots").textContent = `${targetShots} shots`;
+    $("storySecPerShot").textContent = `${secPerShot}s`;
+    $("storyVoWords").textContent = targetWords ? `~${targetWords} words` : "Silent / SFX";
+    $("storyPaletteMini").textContent = `${state.palette.bg} / ${state.palette.accent}`;
+
+    const modeStep = agentMode === "demo_first"
+      ? "Build a 12-second QA demo first, verify frames against `storyboard_contact_sheet.png`, then extend to full duration."
+      : agentMode === "general"
+      ? "Deliver: (1) single-file deterministic Three.js HTML scene (`window.__renderFrame(t)`), and (2) FFmpeg render + VO mux commands."
+      : "Use `threejs-skills` (`three@0.186`), `shot-director`, and `webapp-testing` to build the full deterministic Three.js scene, run a 2 fps Playwright QA contact-sheet critique against `storyboard_contact_sheet.png`, fix defects, then render full frames and mux with the VO audio into MP4.";
+
+    const voGateSection = voGate === "vo_only"
+      ? `## MANDATORY GATE 1 — CLEAN VOICEOVER SCRIPT FIRST (DO NOT WRITE 3D CODE YET)
+1. Output **\`VO_SCRIPT_CLEAN.txt\`**: 100% pure spoken narration ONLY (~${targetWords || 130} words for ${dur}s, ${lang}). Strictly NO timestamps, NO shot numbers, NO [SFX] tags, NO stage directions — ready to paste directly into ElevenLabs / TTS.
+2. Output **\`VO_TIMED_BEAT_SHEET.md\`**: Map each spoken line to exact estimated timestamps, \`seen\` 3D props, \`act\` motion, \`shot-director\` camera move, and connecting camera bridge.
+3. **STOP HERE** and wait for my approval (and optional \`voiceover.mp3\` timing) before generating any 3D code.`
+      : voGate === "video_from_vo"
+      ? `## GATE 2 — BUILD 3D VIDEO LOCKED TO APPROVED VOICEOVER
+Use the approved clean VO script (or attached \`voiceover.mp3\` timestamps) in the Notes below as the master clock. Sync every shot cut, caption pop, and camera bridge to exact spoken beat timestamps.`
+      : `## MANDATORY 2-GATE WORKFLOW (CLEAN VO SCRIPT FIRST, THEN 3D VIDEO)
+### GATE 1 — GENERATE CLEAN VO SCRIPT & STOP FOR APPROVAL
+Before writing ANY 3D code:
+1. Write **\`VO_SCRIPT_CLEAN.txt\`**: 100% clean spoken narration ONLY (~${targetWords || 130} words for ${dur}s in ${lang}). Zero timestamps, zero scene labels, zero bracketed [SFX] or camera cues — ready to paste straight into ElevenLabs / TTS.
+2. Write **\`VO_TIMED_BEAT_SHEET.md\`**: Table linking each spoken sentence to its timestamp window, 3D scene (\`seen\`), motion (\`act\`), camera move, and connecting camera bridge.
+3. **STOP AND ASK FOR MY APPROVAL** (so I can confirm the script or drop back my generated \`voiceover.mp3\` duration).
+
+### GATE 2 — BUILD 3D VIDEO (ONLY AFTER I APPROVE GATE 1)
+Once I reply "Approved" (or attach the VO audio), lock all shot timings to the approved VO and execute the 3D-code build below.`;
+
+    return `I have attached my AvEsLuTion REA Video style pack (\`rea_style_pack.zip\`, containing \`spec/STYLE_SPEC.md\`, \`VIDEO.md\`, \`refs/sheets/storyboard_contact_sheet.png\`, \`refs/timeline.json\`, and \`src/rea_3d_starter.html\`).
+
+## OBJECTIVE: NEW STORY IN 1-OF-1 LOCKED REFERENCE STYLE
+Create a **brand-new video** on the topic below while keeping the visual look, lighting, pacing, camera language, and smooth editing rhythm **1-of-1 identical** to \`${state.fileName}\`. Replace 100% of the reference story — keep 100% of the visual DNA.
+
+${voGateSection}
+
+## 1. NEW STORY BRIEF
+- **Topic / Title:** ${topic}
+- **Target Duration:** ${dur}s (${targetShots} shots @ ~${secPerShot}s/shot, matching ref ${refCpm.toFixed(1)} CPM)
+- **Clean VO Budget:** ${targetWords ? `~${targetWords} spoken words (${audioPlan})` : audioPlan}
+- **Format:** ${aspect} (${res}) @ ${state.targetFps} fps
+- **Language & Captions:** ${lang}
+- **Tone & Pacing:** ${tone}
+- **0–3s Hook:** ${hook || "Design an immediate 0–3s visual + curiosity hook matching the reference's opening energy."}
+${notes ? `- **Approved VO / Story Beats / Facts:** ${notes}
+` : ""}
+## 2. LOCKED STYLE DNA (FROM ATTACHED PACK)
+- **Archetype / Shader:** ${preset.name} — ${preset.shader}
+- **Color Palette:** BG \`${state.palette.bg}\` | Primary \`${state.palette.primary}\` | Accent \`${state.palette.accent}\` | Text \`${state.palette.text}\`
+- **Lighting & Contrast:** ${state.mood} | Key-to-Fill \`${state.contrastRatio}\`
+- **Camera Vocabulary (\`shot-director\`):** ${camSet}
+- **Connecting Bridges:** ${transSet}
+- **2D Captions:** ${preset.captions}
+- **Audio BPM:** ${state.bpm ? state.bpm + " BPM" : "Custom"}
+
+## 3. SMOOTH SCENE TRANSITION & CAMERA CONTINUITY LAWS (NO RAGGED TELEPORT CUTS)
+- **Active Continuity Mode:** ${cont.name}
+- **Mandatory Connecting Camera Rule:** ${cont.rule}
+- **Three.js Continuity Checklist:**
+  1. Use \`THREE.CatmullRomCurve3(waypoints, false, 'centripetal')\` + \`getPointAt(u)\` for smooth multi-shot camera & \`lookAt\` splines.
+  2. Enforce **C1 velocity handoff** across shot cuts (exit motion vector of Shot N continues into Shot N+1).
+  3. Anchor \`lookAt\` eye-trace on the same screen-space zone across transitions and obey the 180-degree spatial axis rule.
+  4. Apply smooth \`MathUtils.smootherstep\` FOV ramps + \`camera.updateProjectionMatrix()\` and 180°/360° sub-frame shutter blur on whip-pans/portals.
+
+## 4. TECHNICAL EXECUTION RULES (GATE 2)
+- **3D Engine & Assets:** ${engine}
+- **Deterministic Contract:** Render purely from timestamp \`t\` via \`window.__renderFrame(t)\`.
+- **Workflow:** ${modeStep}
+`;
+  }
+
+  function getExportFiles() {
+    return {
+      styleSpec: { name: "STYLE_SPEC.md", content: buildStyleSpecMd() },
+      videoMd: { name: "VIDEO.md", content: buildVideoMd() },
+      starterHtml: { name: "rea_3d_starter.html", content: buildStarterHtml() },
+      pipelineSh: { name: "render_and_mux.sh", content: buildPipelineSh() }
+    };
+  }
+  function updateExportPreview() {
+    const files = getExportFiles();
+    $("exportPreview").textContent = (files[state.activeExportTab] || files.styleSpec).content;
+  }
+  function updateStoryPrompt() {
+    $("storyPromptPreview").textContent = buildNewStoryPrompt();
+    resizeSimCanvas();
+    drawSimFrame(sim.t);
+  }
+
+  // BOLD INNOVATION: Live Offline 3D Style-DNA Simulator (Zero CDN, Pure 3D Projection)
+  const sim = { playing: true, t: 0, lastTs: 0, raf: null };
+  function resizeSimCanvas() {
+    const [aspect] = ($("storyAspect").value || "9:16|1080x1920").split("|");
+    const c = $("sim3dCanvas");
+    if (aspect === "16:9") { c.width = 400; c.height = 225; }
+    else if (aspect === "1:1") { c.width = 300; c.height = 300; }
+    else { c.width = 216; c.height = 384; }
+    $("simAspectBadge").textContent = `${aspect} • ${state.targetFps} fps`;
+  }
+
+  function project3D(x, y, z, w, h, fov) {
+    const scale = fov / Math.max(0.4, z);
+    return [w / 2 + x * scale, h / 2 - y * scale];
+  }
+
+  function drawSimFrame(t) {
+    const c = $("sim3dCanvas");
+    if (!c) return;
+    const ctx = c.getContext("2d"), W = c.width, H = c.height;
+    const dur = Math.min(Number($("storyDuration").value) || 60, 180);
+    const refCpm = state.duration > 0 ? (state.shots.length / state.duration) * 60 : 25;
+    const targetShots = Math.max(4, Math.round((refCpm / 60) * dur));
+    const shotDur = dur / targetShots;
+    const shotIdx = Math.min(targetShots - 1, Math.floor(t / Math.max(0.1, shotDur)));
+    const localP = (t % Math.max(0.1, shotDur)) / Math.max(0.1, shotDur);
+    const camName = CAMERA_MOVES[shotIdx % CAMERA_MOVES.length];
+
+    // Background gradient from extracted Style DNA
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, state.palette.bg);
+    grad.addColorStop(1, "#05070c");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Camera motion simulation
+    let camZ = 4.6, camX = 0, rotY = t * 0.9, rotX = 0.28, fov = Math.min(W, H) * 1.15;
+    if (camName.includes("Dolly-In")) camZ = 5.4 - localP * 1.6;
+    else if (camName.includes("Dolly-Out")) camZ = 3.6 + localP * 1.8;
+    else if (camName.includes("Truck Right")) camX = -0.9 + localP * 1.8;
+    else if (camName.includes("Truck Left")) camX = 0.9 - localP * 1.8;
+    else if (camName.includes("Orbit")) rotY = shotIdx * 0.8 + localP * 1.8;
+    else if (camName.includes("Crash Zoom")) camZ = localP < 0.25 ? 5.8 - localP * 9.0 : 3.55;
+    else if (camName.includes("Handheld")) { camX = Math.sin(t * 7) * 0.08; rotX = 0.28 + Math.cos(t * 5) * 0.04; }
+
+    // Perspective 3D ground grid
+    ctx.strokeStyle = state.palette.primary + "55";
+    ctx.lineWidth = 1;
+    for (let gx = -4; gx <= 4; gx++) {
+      const a = project3D(gx - camX, -1.25, 2.0, W, H, fov);
+      const b = project3D(gx - camX, -1.25, 11.0, W, H, fov);
+      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+    }
+    for (let gz = 2.5; gz <= 10.5; gz += 1.2) {
+      const a = project3D(-4 - camX, -1.25, gz, W, H, fov);
+      const b = project3D(4 - camX, -1.25, gz, W, H, fov);
+      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+    }
+
+    // 3D hero cube vertices + rotation
+    const verts = [
+      [-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],
+      [-1,-1, 1],[1,-1, 1],[1,1, 1],[-1,1, 1]
+    ].map(([vx, vy, vz]) => {
+      const s = 0.82;
+      let x = vx * s, y = vy * s, z = vz * s;
+      const cy = Math.cos(rotY), sy = Math.sin(rotY);
+      const x1 = x * cy - z * sy, z1 = x * sy + z * cy;
+      const cx = Math.cos(rotX), sx = Math.sin(rotX);
+      const y2 = y * cx - z1 * sx, z2 = y * sx + z1 * cx;
+      return { x: x1 - camX, y: y2 + Math.sin(t * 2.4) * 0.12, z: z2 + camZ };
+    });
+
+    const faces = [
+      { idx: [0,1,2,3], col: state.palette.primary },
+      { idx: [4,5,6,7], col: state.palette.accent },
+      { idx: [0,1,5,4], col: state.palette.primary },
+      { idx: [2,3,7,6], col: state.palette.accent },
+      { idx: [1,2,6,5], col: state.palette.accent },
+      { idx: [0,3,7,4], col: state.palette.primary }
+    ].map((f) => ({
+      ...f,
+      depth: f.idx.reduce((acc, k) => acc + verts[k].z, 0) / 4
+    })).sort((a, b) => b.depth - a.depth);
+
+    faces.forEach((f, fi) => {
+      const pts = f.idx.map((k) => project3D(verts[k].x, verts[k].y, verts[k].z, W, H, fov));
+      ctx.beginPath();
+      pts.forEach((pt, pi) => pi === 0 ? ctx.moveTo(pt[0], pt[1]) : ctx.lineTo(pt[0], pt[1]));
+      ctx.closePath();
+      ctx.fillStyle = f.col;
+      ctx.globalAlpha = 0.72 + (fi / 18);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = "rgba(255,255,255,0.45)";
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    });
+
+    // Smooth connecting camera-bridge streak (Whip-Pan / Dolly-Through / Momentum Carryover — zero ragged flash)
+    const bridgeProgress = localP < 0.14 ? (1 - localP / 0.14) : (localP > 0.88 ? (localP - 0.88) / 0.12 : 0);
+    if (bridgeProgress > 0) {
+      const mode = $("storyContinuity").value;
+      ctx.save();
+      ctx.globalAlpha = bridgeProgress * 0.28;
+      ctx.fillStyle = state.palette.accent;
+      if (mode === "whip_portal") {
+        for (let b = 0; b < 5; b++) ctx.fillRect(0, (H / 5) * b + bridgeProgress * 18, W, 6);
+      } else {
+        ctx.beginPath(); ctx.arc(W / 2, H / 2, Math.max(W, H) * (0.15 + bridgeProgress * 0.45), 0, Math.PI * 2);
+        ctx.strokeStyle = state.palette.accent; ctx.lineWidth = 4; ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Top badge
+    ctx.fillStyle = "rgba(15,23,42,0.72)";
+    ctx.fillRect(10, 10, W - 20, 24);
+    ctx.fillStyle = "#60a5fa";
+    ctx.font = "bold 10px monospace";
+    ctx.fillText(`S${String(shotIdx + 1).padStart(2, "0")}/${targetShots} • ${getActivePreset().name.split("(")[0].trim()}`, 16, 26);
+
+    // Live Caption overlay (Topic or Hook)
+    const rawCaption = shotIdx === 0 && $("storyHook").value.trim()
+      ? $("storyHook").value.trim()
+      : ($("storyTopic").value.trim() || "Your New 3D Story");
+    const words = rawCaption.split(/\s+/);
+    const line1 = words.slice(0, 5).join(" ");
+    const line2 = words.slice(5, 10).join(" ");
+    ctx.textAlign = "center";
+    ctx.font = `800 ${Math.max(13, Math.round(W * 0.068))}px sans-serif`;
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = "#000000";
+    ctx.fillStyle = state.palette.text;
+    const capY = H * 0.80;
+    ctx.strokeText(line1, W / 2, capY);
+    ctx.fillText(line1, W / 2, capY);
+    if (line2) {
+      ctx.strokeText(line2, W / 2, capY + Math.round(W * 0.085));
+      ctx.fillText(line2, W / 2, capY + Math.round(W * 0.085));
+    }
+    ctx.textAlign = "left";
+
+    $("simTimeReadout").textContent = `t = ${t.toFixed(2)}s / ${dur}s`;
+    $("simCamReadout").textContent = `S${String(shotIdx + 1).padStart(2, "0")} • ${camName.split("(")[0].trim()}`;
+    $("simScrub").value = String(Math.round((t / Math.max(1, dur)) * 1000));
+  }
+
+  function simLoop(ts) {
+    if (!sim.lastTs) sim.lastTs = ts;
+    const dt = Math.min(0.1, (ts - sim.lastTs) / 1000);
+    sim.lastTs = ts;
+    const dur = Number($("storyDuration").value) || 60;
+    if (sim.playing && $("step-story").classList.contains("active")) {
+      sim.t = (sim.t + dt) % dur;
+      drawSimFrame(sim.t);
+    }
+    sim.raf = requestAnimationFrame(simLoop);
+  }
+  if (sim.raf) cancelAnimationFrame(sim.raf);
+  sim.raf = requestAnimationFrame(simLoop);
+
+  $("simPlayBtn").addEventListener("click", () => {
+    sim.playing = !sim.playing;
+    $("simPlayBtn").textContent = sim.playing ? "Pause" : "Play";
+  });
+  $("simScrub").addEventListener("input", (e) => {
+    const dur = Number($("storyDuration").value) || 60;
+    sim.t = (Number(e.target.value) / 1000) * dur;
+    drawSimFrame(sim.t);
+  });
+  $("oneClickLaunchBtn").addEventListener("click", () => {
+    copyText($("storyPromptPreview").textContent, "Prompt copied + downloading rea_style_pack.zip!");
+    triggerZipExport();
+  });
+
+
+  ["storyTopic", "storyDuration", "storyAspect", "storyAgent", "storyLang", "storyTone", "storyEngine", "storyVoGate", "storyAudio", "storyContinuity", "storyHook", "storyNotes"].forEach((id) => {
+    $(id).addEventListener("input", updateStoryPrompt);
+    $(id).addEventListener("change", updateStoryPrompt);
+  });
+
+  function downloadBlob(blob, filename) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = filename;
+    document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 400);
+  }
+  async function copyText(txt, msg) {
+    try { await navigator.clipboard.writeText(txt); } catch (_) {
+      const ta = document.createElement("textarea"); ta.value = txt; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove();
+    }
+    showToast(msg);
+  }
+
+  $("downloadSpecBtn").addEventListener("click", () => { downloadBlob(new Blob([buildStyleSpecMd()], { type: "text/markdown" }), "STYLE_SPEC.md"); showToast("Downloaded STYLE_SPEC.md"); });
+  $("downloadVideoMdBtn").addEventListener("click", () => { downloadBlob(new Blob([buildVideoMd()], { type: "text/markdown" }), "VIDEO.md"); showToast("Downloaded VIDEO.md"); });
+  $("downloadStarterBtn").addEventListener("click", () => { downloadBlob(new Blob([buildStarterHtml()], { type: "text/html" }), "rea_3d_starter.html"); showToast("Downloaded rea_3d_starter.html"); });
+  $("downloadSheetBtn").addEventListener("click", () => {
+    renderContactSheet();
+    $("contactCanvas").toBlob((b) => { if (b) { downloadBlob(b, "storyboard_contact_sheet.png"); showToast("Downloaded storyboard_contact_sheet.png"); } }, "image/png");
+  });
+  $("copyPreviewBtn").addEventListener("click", () => copyText($("exportPreview").textContent, "Copied file to clipboard!"));
+  $("copyStoryPromptBtn").addEventListener("click", () => copyText($("storyPromptPreview").textContent, "Copied Ready Prompt! Drop ZIP + paste into any AI."));
+  $("downloadStoryPromptBtn").addEventListener("click", () => { downloadBlob(new Blob([buildNewStoryPrompt()], { type: "text/markdown" }), "NEW_STORY_PROMPT.md"); showToast("Downloaded NEW_STORY_PROMPT.md"); });
+
+  // Zero-dependency Store-mode ZIP writer & reader
+  const crcTable = (() => {
+    const t = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1); t[n] = c >>> 0; }
+    return t;
+  })();
+  function crc32(bytes) { let c = 0xFFFFFFFF; for (let i = 0; i < bytes.length; i++) c = crcTable[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+  function createZip(entries) {
+    const enc = new TextEncoder(), parts = [], central = [];
+    let offset = 0;
+    for (const { name, data } of entries) {
+      const nameBytes = enc.encode(name), body = data instanceof Uint8Array ? data : enc.encode(data), crc = crc32(body);
+      const lh = new DataView(new ArrayBuffer(30));
+      lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint32(14, crc, true);
+      lh.setUint32(18, body.length, true); lh.setUint32(22, body.length, true); lh.setUint16(26, nameBytes.length, true);
+      parts.push(new Uint8Array(lh.buffer), nameBytes, body);
+      const ch = new DataView(new ArrayBuffer(46));
+      ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true);
+      ch.setUint32(16, crc, true); ch.setUint32(20, body.length, true); ch.setUint32(24, body.length, true);
+      ch.setUint16(28, nameBytes.length, true); ch.setUint32(42, offset, true);
+      central.push(new Uint8Array(ch.buffer), nameBytes);
+      offset += 30 + nameBytes.length + body.length;
+    }
+    const cdSize = central.reduce((a, b) => a + b.length, 0);
+    const eocd = new DataView(new ArrayBuffer(22));
+    eocd.setUint32(0, 0x06054b50, true); eocd.setUint16(8, entries.length, true);
+    eocd.setUint16(10, entries.length, true); eocd.setUint32(12, cdSize, true); eocd.setUint32(16, offset, true);
+    return new Blob([...parts, ...central, new Uint8Array(eocd.buffer)], { type: "application/zip" });
+  }
+
+  function triggerZipExport() {
+    renderContactSheet();
+    $("contactCanvas").toBlob(async (pngBlob) => {
+      const pngBytes = pngBlob ? new Uint8Array(await pngBlob.arrayBuffer()) : new Uint8Array();
+      const files = getExportFiles();
+      const zip = createZip([
+        { name: "spec/STYLE_SPEC.md", data: files.styleSpec.content },
+        { name: "VIDEO.md", data: files.videoMd.content },
+        { name: "refs/sheets/storyboard_contact_sheet.png", data: pngBytes },
+        { name: "refs/timeline.json", data: JSON.stringify({ fileName: state.fileName, style: getActivePreset().name, width: state.width, height: state.height, duration: state.duration, bpm: state.bpm, palette: state.palette, shots: state.shots.map(({ thumb, ...r }) => r) }, null, 2) },
+        { name: "src/rea_3d_starter.html", data: files.starterHtml.content },
+        { name: "scripts/render_and_mux.sh", data: files.pipelineSh.content },
+        { name: "NEW_STORY_PROMPT.md", data: buildNewStoryPrompt() },
+        { name: "VO_SCRIPT_CLEAN_TEMPLATE.txt", data: "Paste your approved Gate 1 clean spoken narration here (zero timestamps, zero [SFX] tags) before running TTS / Gate 2 3D render.\n" }
+      ]);
+      downloadBlob(zip, "rea_style_pack.zip");
+      showToast("Exported rea_style_pack.zip (8 files incl. VO-First Gate)!");
+    }, "image/png");
+  }
+  $("downloadZipBtn").addEventListener("click", triggerZipExport);
+
+  $("loadZipBtn").addEventListener("click", () => $("zipInput").click());
+  $("zipInput").addEventListener("change", async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    try {
+      const buf = new Uint8Array(await file.arrayBuffer()), dv = new DataView(buf.buffer), dec = new TextDecoder();
+      let off = 0, loaded = false;
+      while (off + 30 < buf.length && dv.getUint32(off, true) === 0x04034b50) {
+        const comp = dv.getUint16(off + 8, true), size = dv.getUint32(off + 18, true);
+        const nLen = dv.getUint16(off + 26, true), xLen = dv.getUint16(off + 28, true);
+        const name = dec.decode(buf.subarray(off + 30, off + 30 + nLen));
+        const dataStart = off + 30 + nLen + xLen;
+        if (name.endsWith("timeline.json") && comp === 0) {
+          const parsed = JSON.parse(dec.decode(buf.subarray(dataStart, dataStart + size)));
+          state.fileName = parsed.fileName || file.name;
+          state.width = parsed.width || state.width; state.height = parsed.height || state.height;
+          state.duration = parsed.duration || state.duration; state.bpm = parsed.bpm || 0;
+          if (parsed.palette) state.palette = parsed.palette;
+          if (Array.isArray(parsed.shots)) state.shots = parsed.shots;
+          state.detectedStyleKey = autoClassifyStyle(state.width, state.height, state.duration, state.shots.length, 90, state.bpm);
+          loaded = true; break;
+        }
+        off = dataStart + size;
+      }
+      if (!loaded) { showToast("Could not read timeline.json from ZIP."); return; }
+      $("fileNameBadge").textContent = `${state.fileName} (Loaded from ZIP)`;
+      refreshAllUI();
+      showToast(`Loaded Style DNA from ${state.fileName} (${state.shots.length} shots)!`);
+    } catch (_) { showToast("Failed to parse ZIP file."); }
+    e.target.value = "";
+  });
+
+  // Boot with clean demo loaded so every step is immediately interactive
+  $("loadDemoBtn").click();
+})();
+</script>
+</body>
+</html>

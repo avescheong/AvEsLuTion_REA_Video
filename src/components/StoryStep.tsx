@@ -1,0 +1,406 @@
+import { useMemo, useRef } from 'react';
+import { AlertCircle, Copy, Download, FolderInput, Rocket } from 'lucide-react';
+import {
+  ContinuityModeKey,
+  HYPERFRAMES_VERSION,
+  QUICK_TOPICS,
+  RenderTarget,
+  StoryConfig,
+  StudioProject,
+} from '../types/studio';
+import { buildNewStoryPrompt, computeStoryMetrics } from '../lib/pack';
+import { Simulator3DCanvas } from './Simulator3DCanvas';
+
+interface StoryStepProps {
+  project: StudioProject;
+  story: StoryConfig;
+  onUpdateProject: (patch: Partial<StudioProject>) => void;
+  onUpdateStory: (patch: Partial<StoryConfig>) => void;
+  onReloadZip: (file: File) => void;
+  onCopyPrompt: (prompt: string) => void;
+  onDownloadPrompt: (prompt: string) => void;
+  onOneClickLaunch: (prompt: string) => void;
+}
+
+export function StoryStep({
+  project,
+  story,
+  onUpdateProject,
+  onUpdateStory,
+  onReloadZip,
+  onCopyPrompt,
+  onDownloadPrompt,
+  onOneClickLaunch,
+}: StoryStepProps) {
+  const zipInputRef = useRef<HTMLInputElement | null>(null);
+  const metrics = useMemo(() => computeStoryMetrics(project, story), [project, story]);
+  const promptText = useMemo(() => buildNewStoryPrompt(project, story), [project, story]);
+
+  const isHf = project.renderTarget === 'hyperframes';
+  const topicMissing = story.topic.trim().length < 3;
+  const canExport = !topicMissing && project.shots.length > 0;
+
+  return (
+    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1.25fr_0.95fr]">
+      {/* Left column: Brief Builder + Master Prompt */}
+      <div className="space-y-6">
+        <section className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 dark:border-slate-800 dark:bg-[#111726]">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4 dark:border-slate-800">
+            <div>
+              <h1 className="text-lg font-extrabold tracking-tight text-slate-900 dark:text-slate-100">
+                Create a New Story in Locked Style DNA
+              </h1>
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                {isHf
+                  ? `Synced for HyperFrames v${HYPERFRAMES_VERSION} offline Kokoro-82M TTS, WebGL shader transitions, and GPU rendering.`
+                  : 'Generates a 2-gate VO-first + Three.js prompt synced to your analyzed reference pack.'}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                ref={zipInputRef}
+                type="file"
+                accept=".zip"
+                aria-label="Reload saved style pack zip"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) onReloadZip(f);
+                  e.target.value = '';
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => zipInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-blue-500 hover:text-blue-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+              >
+                <FolderInput className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Reload .zip</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={!canExport}
+                onClick={() => onCopyPrompt(promptText)}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-45 dark:bg-blue-500 dark:text-slate-950"
+              >
+                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Copy Prompt</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={!canExport}
+                onClick={() => onDownloadPrompt(promptText)}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-45 dark:bg-emerald-500 dark:text-slate-950"
+              >
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Download .md</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Quick Idea Selector */}
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+              Quick Ideas:
+            </span>
+            {QUICK_TOPICS.map((item) => (
+              <button
+                key={item.label}
+                type="button"
+                onClick={() => onUpdateStory({ topic: item.topic })}
+                className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 transition-colors hover:border-blue-500 hover:text-blue-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-blue-400"
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Story Brief Form */}
+          <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-800 sm:col-span-2 dark:text-slate-200">
+              New Video Topic / Title
+              <input
+                type="text"
+                value={story.topic}
+                onChange={(e) => onUpdateStory({ topic: e.target.value })}
+                placeholder="Enter your new video topic (at least 3 characters)..."
+                aria-invalid={topicMissing}
+                className={`h-10 rounded-lg border px-3 text-sm font-medium text-slate-900 dark:text-slate-100 ${
+                  topicMissing
+                    ? 'border-red-400 bg-red-50/40 dark:border-red-600 dark:bg-red-950/20'
+                    : 'border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900'
+                }`}
+              />
+              {topicMissing && (
+                <span
+                  role="alert"
+                  className="inline-flex items-center gap-1 text-[11px] font-medium text-red-600 dark:text-red-400"
+                >
+                  <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                  Enter a video topic (minimum 3 characters) before copying or exporting.
+                </span>
+              )}
+            </label>
+
+            <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-800 sm:col-span-2 dark:text-slate-200">
+              Render Pipeline Target
+              <select
+                value={project.renderTarget}
+                onChange={(e) =>
+                  onUpdateProject({ renderTarget: e.target.value as RenderTarget })
+                }
+                className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              >
+                <option value="hyperframes">
+                  HyperFrames v{HYPERFRAMES_VERSION} Offline Project (Kokoro-82M TTS + WebGL Shaders + QA Check + GPU Render)
+                </option>
+                <option value="standalone">
+                  Standalone Playwright + FFmpeg (Single HTML + Manual Frame Mux)
+                </option>
+              </select>
+            </label>
+
+            <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
+              Target Video Length
+              <select
+                value={story.duration}
+                onChange={(e) => onUpdateStory({ duration: Number(e.target.value) })}
+                className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              >
+                <option value={15}>15s Demo Test (Best First Run)</option>
+                <option value={30}>30s Punchy Short</option>
+                <option value={45}>45s Standard Short</option>
+                <option value={60}>60s Full Viral Short</option>
+                <option value={90}>90s Deep Explainer</option>
+                <option value={180}>180s Mini Documentary</option>
+              </select>
+            </label>
+
+            <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
+              Aspect Ratio &amp; Resolution
+              <select
+                value={story.aspect}
+                onChange={(e) => onUpdateStory({ aspect: e.target.value })}
+                className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              >
+                <option value="9:16|1080x1920">9:16 Vertical (1080×1920 — Shorts/Reels)</option>
+                <option value="16:9|1920x1080">16:9 Landscape (1920×1080 — YouTube)</option>
+                <option value="1:1|1080x1080">1:1 Square (1080×1080 — Social)</option>
+              </select>
+            </label>
+
+            <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
+              Target AI Agent
+              <select
+                value={story.agent}
+                onChange={(e) =>
+                  onUpdateStory({ agent: e.target.value as StoryConfig['agent'] })
+                }
+                className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              >
+                <option value="antigravity">Antigravity / Claude Code / Codex (Full 3D + QA)</option>
+                <option value="general">Gemini / ChatGPT / Any AI Chat (Single-File 3D)</option>
+                <option value="demo_first">Demo-First Mode (Build 12s QA Clip First)</option>
+              </select>
+            </label>
+
+            <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
+              Language &amp; Captions
+              <select
+                value={story.lang}
+                onChange={(e) => onUpdateStory({ lang: e.target.value })}
+                className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              >
+                <option value="English (EN)">English (EN)</option>
+                <option value="Traditional Chinese (ZH_TW)">Traditional Chinese (ZH_TW)</option>
+                <option value="Simplified Chinese (ZH_CN)">Simplified Chinese (ZH_CN)</option>
+                <option value="Bilingual (EN + ZH_TW)">Bilingual (EN + ZH_TW)</option>
+              </select>
+            </label>
+
+            <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
+              Narrative Tone &amp; Pacing
+              <select
+                value={story.tone}
+                onChange={(e) => onUpdateStory({ tone: e.target.value })}
+                className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              >
+                <option value="Fast Viral Hook (Match Reference CPM)">Fast Viral Hook (Match Ref CPM)</option>
+                <option value="Suspenseful Documentary">Suspenseful Documentary</option>
+                <option value="Funny / Meme Explainer">Funny / Meme Explainer</option>
+                <option value="Calm Educational">Calm Educational</option>
+              </select>
+            </label>
+
+            <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
+              3D Asset &amp; Engine Mode
+              <select
+                value={story.engine}
+                onChange={(e) => onUpdateStory({ engine: e.target.value })}
+                className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              >
+                <option value="Hybrid Three.js r186 + Free CC0 Local Assets (Poly Haven / Quaternius / Kenney)">
+                  Hybrid Three.js + Local CC0 Assets
+                </option>
+                <option value="100% Procedural Three.js r186 (Zero External GLB Models)">
+                  100% Procedural Three.js (Zero Downloads)
+                </option>
+                <option value="3D Three.js World + 2D Stylized Character Overlays">
+                  3D World + 2D Character Overlays
+                </option>
+              </select>
+            </label>
+
+            <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
+              VO-First Workflow Gate
+              <select
+                value={story.voGate}
+                onChange={(e) =>
+                  onUpdateStory({ voGate: e.target.value as StoryConfig['voGate'] })
+                }
+                className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              >
+                <option value="two_gate">Gate 1: Clean VO First → Gate 2: 3D Video</option>
+                <option value="vo_only">Gate 1 Only: Clean TTS-Ready VO + Beat Sheet</option>
+                <option value="video_from_vo">Gate 2 Only: Build 3D Video From Approved VO</option>
+              </select>
+            </label>
+
+            <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
+              Audio &amp; Voiceover Pace
+              <select
+                value={story.audio}
+                onChange={(e) => onUpdateStory({ audio: e.target.value })}
+                className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              >
+                <option value="2.6|Fast viral narration (~2.6 words/sec) for ElevenLabs/TTS + beat-sync cuts">
+                  Fast Viral VO (~2.6 words/sec) + Beat-Sync
+                </option>
+                <option value="2.2|Steady documentary narration (~2.2 words/sec) for ElevenLabs/TTS">
+                  Steady Doc VO (~2.2 words/sec)
+                </option>
+                <option value="0|Visual-only captions + procedural Web Audio SFX (no VO)">
+                  No VO (Captions + SFX Only)
+                </option>
+              </select>
+            </label>
+
+            <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-800 sm:col-span-2 dark:text-slate-200">
+              Scene Transition &amp; Camera Continuity
+              <select
+                value={story.continuity}
+                onChange={(e) =>
+                  onUpdateStory({ continuity: e.target.value as ContinuityModeKey })
+                }
+                className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              >
+                <option value="spline_momentum">Smooth Spline + C1 Velocity Carryover (Zero Ragged Cuts)</option>
+                <option value="whip_portal">Whip-Pan 360° Blur &amp; Dolly-Through Portals (Viral Energy)</option>
+                <option value="orbital_eyetrace">Orbital Arc Handoffs + Eye-Trace Anchoring (Documentary)</option>
+              </select>
+            </label>
+
+            <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-800 sm:col-span-2 dark:text-slate-200">
+              Opening Hook Idea (0–3s, Optional)
+              <input
+                type="text"
+                value={story.hook}
+                onChange={(e) => onUpdateStory({ hook: e.target.value })}
+                placeholder="Leave blank to let AI craft a viral 0–3s visual + spoken hook..."
+                className="h-9 rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              />
+            </label>
+
+            <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-800 sm:col-span-2 dark:text-slate-200">
+              Key Facts, Approved VO, or Must-Include Scenes (Optional)
+              <textarea
+                rows={2}
+                value={story.notes}
+                onChange={(e) => onUpdateStory({ notes: e.target.value })}
+                placeholder="Paste facts, beats, or approved narration..."
+                className="rounded-lg border border-slate-300 bg-white p-2.5 text-xs font-medium text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              />
+            </label>
+          </div>
+
+          {/* Live Story Budget Strip */}
+          <div className="mt-5 grid grid-cols-2 divide-x divide-y divide-slate-200 rounded-lg border border-slate-200 bg-slate-50 sm:grid-cols-5 sm:divide-y-0 dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900/60">
+            <div className="p-3">
+              <div className="text-[11px] text-slate-500 dark:text-slate-400">Locked Ref</div>
+              <div className="mt-0.5 truncate font-mono text-xs font-bold text-slate-900 dark:text-slate-100">
+                {project.fileName}
+              </div>
+            </div>
+            <div className="p-3">
+              <div className="text-[11px] text-slate-500 dark:text-slate-400">Target Shots</div>
+              <div className="mt-0.5 font-mono text-sm font-bold tabular-nums text-blue-600 dark:text-blue-400">
+                {metrics.targetShots}
+              </div>
+            </div>
+            <div className="p-3">
+              <div className="text-[11px] text-slate-500 dark:text-slate-400">Avg Sec/Shot</div>
+              <div className="mt-0.5 font-mono text-sm font-bold tabular-nums text-blue-600 dark:text-blue-400">
+                {metrics.secPerShot}s
+              </div>
+            </div>
+            <div className="p-3">
+              <div className="text-[11px] text-slate-500 dark:text-slate-400">VO Budget</div>
+              <div className="mt-0.5 font-mono text-sm font-bold tabular-nums text-blue-600 dark:text-blue-400">
+                {metrics.targetWords ? `~${metrics.targetWords}w` : 'SFX Only'}
+              </div>
+            </div>
+            <div className="p-3">
+              <div className="text-[11px] text-slate-500 dark:text-slate-400">Palette</div>
+              <div className="mt-0.5 font-mono text-xs font-bold text-slate-900 dark:text-slate-100">
+                {project.palette.bg} / {project.palette.accent}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Ready-to-Drop Master Prompt */}
+        <section className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 dark:border-slate-800 dark:bg-[#111726]">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+              Ready-to-Drop Master Prompt
+            </h2>
+            <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+              Live synced
+            </span>
+          </div>
+
+          <pre
+            data-testid="story-prompt-preview"
+            className="max-h-[420px] overflow-auto rounded-xl border border-slate-200 bg-[#0b1120] p-4 font-mono text-xs leading-relaxed text-slate-200 whitespace-pre-wrap break-words dark:border-slate-800"
+          >
+            {promptText}
+          </pre>
+        </section>
+      </div>
+
+      {/* Right column: Sticky 3D Simulator + 1-Click Launch */}
+      <aside className="rounded-xl border border-slate-200 bg-white p-5 lg:sticky lg:top-20 dark:border-slate-800 dark:bg-[#111726]">
+        <Simulator3DCanvas project={project} story={story} />
+
+        <button
+          type="button"
+          disabled={!canExport}
+          onClick={() => onOneClickLaunch(promptText)}
+          className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-45 dark:bg-blue-500 dark:text-slate-950 dark:hover:bg-blue-400"
+        >
+          <Rocket className="h-4 w-4" aria-hidden="true" />
+          <span>1-Click Copy Prompt + Download Pack (.zip)</span>
+        </button>
+
+        <p className="mt-2.5 text-center text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+          {isHf
+            ? `Copies your tailored prompt and downloads the 10-file HyperFrames v${HYPERFRAMES_VERSION} offline project ZIP (index.html, package.json, setup_offline.sh, contact sheet & Three.js starter).`
+            : 'Copies your tailored prompt and downloads the 8-file Standalone ZIP with an async-verified contact sheet and Three.js starter.'}
+        </p>
+      </aside>
+    </div>
+  );
+}

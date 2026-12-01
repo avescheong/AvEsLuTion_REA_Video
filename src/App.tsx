@@ -1,0 +1,649 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Moon, RotateCcw, Sun } from 'lucide-react';
+import {
+  CAMERA_MOVES,
+  CachedFrameMetric,
+  DEFAULT_STORY_CONFIG,
+  ExportFileKey,
+  PaletteColors,
+  ShotItem,
+  StepId,
+  StoryConfig,
+  StudioProject,
+} from './types/studio';
+import { buildDemoCachedFrames, buildDemoProject, makeDemoThumb } from './lib/demoData';
+import {
+  clearSavedStudioState,
+  loadSavedProject,
+  loadSavedStory,
+  loadSavedTheme,
+  saveProject,
+  saveStory,
+  saveTheme,
+} from './lib/storage';
+import {
+  detectCutsFromFrames,
+  getActivePreset,
+  renumberShots,
+  reorderShots,
+  splitShot,
+} from './lib/forensics';
+import {
+  buildPackZipEntries,
+  createZipBlob,
+  getExportFiles,
+  parseStylePackZip,
+} from './lib/pack';
+import { renderContactSheetBlob } from './lib/contactSheet';
+import { runOfflineVideoForensics } from './lib/videoAnalyzer';
+import { Header } from './components/Header';
+import { AnalyzeStep } from './components/AnalyzeStep';
+import { PackStep } from './components/PackStep';
+import { StoryStep } from './components/StoryStep';
+
+function downloadBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => {
+    URL.revokeObjectURL(url);
+    a.remove();
+  }, 450);
+}
+
+export default function App() {
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => loadSavedTheme());
+  const [activeStep, setActiveStep] = useState<StepId>('analyze');
+  const [project, setProject] = useState<StudioProject>(() => loadSavedProject() || buildDemoProject());
+  const [story, setStory] = useState<StoryConfig>(() => loadSavedStory() || DEFAULT_STORY_CONFIG);
+
+  const [videoFile, setVideoFile] = useState<File | null>(null);
+  const [videoUrl, setVideoUrl] = useState<string | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+
+  // Cached frame metrics allow live cut-sensitivity re-detection without re-decoding video
+  const [cachedFrames, setCachedFrames] = useState<CachedFrameMetric[]>(() =>
+    buildDemoCachedFrames()
+  );
+
+  const [isScanning, setIsScanning] = useState(false);
+  const [scanProgress, setScanProgress] = useState({ percent: 0, stage: '' });
+  const [statusMessage, setStatusMessage] = useState(
+    'Upload any local .mp4, .webm, or .mov video — or explore the interactive built-in demo.'
+  );
+  const abortControllerRef = useRef<AbortController | null>(null);
+
+  const [isExporting, setIsExporting] = useState(false);
+  const [previewTime, setPreviewTime] = useState(0);
+  const [isPreviewPlaying, setIsPreviewPlaying] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => setToast(null), 2800);
+  }, []);
+
+  // Apply light/dark theme class on <html>
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.toggle('dark', theme === 'dark');
+    saveTheme(theme);
+  }, [theme]);
+
+  // Auto-persist project & story edits cleanly to localStorage
+  useEffect(() => {
+    saveProject(project);
+  }, [project]);
+
+  useEffect(() => {
+    saveStory(story);
+  }, [story]);
+
+  // Revoke object URL on unmount / replacement
+  useEffect(() => {
+    return () => {
+      if (videoUrl) URL.revokeObjectURL(videoUrl);
+    };
+  }, [videoUrl]);
+
+  // Demo reference preview timer when no local video is uploaded
+  useEffect(() => {
+    if (videoUrl || !isPreviewPlaying || activeStep !== 'analyze') return;
+    let rafId = 0;
+    let lastTs = 0;
+    const dur = Math.max(1, project.duration);
+
+    const loop = (ts: number) => {
+      if (!lastTs) lastTs = ts;
+      const dt = Math.min(0.1, (ts - lastTs) / 1000);
+      lastTs = ts;
+      setPreviewTime((prev) => Number(((prev + dt) % dur).toFixed(2)));
+      rafId = requestAnimationFrame(loop);
+    };
+    rafId = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(rafId);
+  }, [videoUrl, isPreviewPlaying, activeStep, project.duration]);
+
+  // Keyboard shortcuts: 1/2/3 step switch when not typing in an input
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === '1') setActiveStep('analyze');
+      else if (e.key === '2') setActiveStep('pack');
+      else if (e.key === '3') setActiveStep('story');
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const copyText = useCallback(
+    async (txt: string, msg: string) => {
+      try {
+        await navigator.clipboard.writeText(txt);
+      } catch {
+        const ta = document.createElement('textarea');
+        ta.value = txt;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+      }
+      showToast(msg);
+    },
+    [showToast]
+  );
+
+  const handleSelectFile = useCallback(
+    (file: File) => {
+      if (!file.type.startsWith('video/')) {
+        showToast('Please select a valid video file (.mp4, .webm, .mov).');
+        return;
+      }
+      if (videoUrl) URL.revokeObjectURL(videoUrl);
+      const nextUrl = URL.createObjectURL(file);
+      setVideoFile(file);
+      setVideoUrl(nextUrl);
+      setCachedFrames([]);
+      setIsPreviewPlaying(false);
+      setPreviewTime(0);
+      setProject((prev) => ({
+        ...prev,
+        isDemo: false,
+        fileName: file.name,
+        fileSizeBytes: file.size,
+      }));
+      setStatusMessage(
+        `Loaded ${file.name}. Click "Run Offline Forensics" to extract its 3D style DNA.`
+      );
+      showToast(`Video loaded: ${file.name}`);
+    },
+    [videoUrl, showToast]
+  );
+
+  const handleVideoLoadedMetadata = useCallback(() => {
+    const vid = videoRef.current;
+    if (!vid) return;
+    const width = vid.videoWidth || 1080;
+    const height = vid.videoHeight || 1920;
+    const duration = Number((vid.duration || 10).toFixed(2));
+    setProject((prev) => ({ ...prev, width, height, duration }));
+  }, []);
+
+  const handleRunForensics = useCallback(async () => {
+    if (!videoFile || !videoRef.current) return;
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+    setIsScanning(true);
+    setIsPreviewPlaying(false);
+    setScanProgress({ percent: 2, stage: 'Initializing offline forensics...' });
+
+    try {
+      const result = await runOfflineVideoForensics({
+        file: videoFile,
+        videoEl: videoRef.current,
+        sampleFps: project.sampleFps,
+        cutThreshold: project.cutThreshold,
+        onProgress: setScanProgress,
+        signal: controller.signal,
+      });
+
+      setCachedFrames(result.frames);
+      setProject((prev) => ({
+        ...prev,
+        isDemo: false,
+        bpm: result.bpm,
+        audioBins: result.audioBins,
+        palette: result.palette,
+        contrastRatio: result.contrastRatio,
+        mood: result.mood,
+        edgeDensity: result.edgeDensity,
+        flatRatio: result.flatRatio,
+        detectedStyleKey: result.detectedStyleKey,
+        deltas: result.deltas,
+        shots: result.shots,
+      }));
+      const preset = getActivePreset(project.stylePreset, result.detectedStyleKey);
+      setStatusMessage(
+        `Forensics complete: ${result.shots.length} shots detected, ${result.contrastRatio} contrast, ${preset.name}.`
+      );
+      showToast(`Extracted ${result.shots.length} shots from ${videoFile.name}`);
+    } catch (err) {
+      if ((err as Error)?.name === 'AbortError') {
+        setStatusMessage('Offline forensics scan cancelled.');
+        showToast('Scan cancelled');
+      } else {
+        setStatusMessage('Could not decode video frames. Try a standard H.264 MP4 or WebM file.');
+        showToast('Video analysis failed');
+      }
+    } finally {
+      setIsScanning(false);
+      abortControllerRef.current = null;
+    }
+  }, [videoFile, project.sampleFps, project.cutThreshold, project.stylePreset, showToast]);
+
+  const handleCancelScan = useCallback(() => {
+    abortControllerRef.current?.abort();
+  }, []);
+
+  const handleLoadDemo = useCallback(() => {
+    if (videoUrl) URL.revokeObjectURL(videoUrl);
+    setVideoFile(null);
+    setVideoUrl(null);
+    setPreviewTime(0);
+    setIsPreviewPlaying(false);
+    setCachedFrames(buildDemoCachedFrames());
+    setProject(buildDemoProject());
+    setStatusMessage('Built-in demo pack loaded. Click Play or scrub the timeline to inspect shots.');
+    showToast('Loaded built-in demo pack');
+  }, [videoUrl, showToast]);
+
+  const handleResetWorkspace = useCallback(() => {
+    clearSavedStudioState();
+    setStory(DEFAULT_STORY_CONFIG);
+    handleLoadDemo();
+    showToast('Workspace reset to defaults');
+  }, [handleLoadDemo, showToast]);
+
+  // Live cut-sensitivity adjustment using cached frame metrics
+  const handleCutThresholdChange = useCallback(
+    (nextThreshold: number) => {
+      setProject((prev) => {
+        if (cachedFrames.length > 0) {
+          const { deltas, shots } = detectCutsFromFrames(
+            cachedFrames,
+            prev.duration,
+            nextThreshold
+          );
+          return { ...prev, cutThreshold: nextThreshold, deltas, shots };
+        }
+        return { ...prev, cutThreshold: nextThreshold };
+      });
+    },
+    [cachedFrames]
+  );
+
+  // Toggle manual cut at timestamp on timeline
+  const handleToggleCutAtTime = useCallback(
+    (t: number) => {
+      if (cachedFrames.length > 0) {
+        let closestIdx = 0;
+        let bestDist = Infinity;
+        cachedFrames.forEach((f, idx) => {
+          const d = Math.abs(f.t - t);
+          if (d < bestDist) {
+            bestDist = d;
+            closestIdx = idx;
+          }
+        });
+        if (closestIdx <= 0) return;
+
+        const existingCuts = new Set<number>();
+        project.deltas.forEach((d, idx) => {
+          if (d.isCut && idx > 0) existingCuts.add(idx);
+        });
+        const removing = existingCuts.has(closestIdx);
+        if (removing) existingCuts.delete(closestIdx);
+        else existingCuts.add(closestIdx);
+
+        const { deltas, shots } = detectCutsFromFrames(
+          cachedFrames,
+          project.duration,
+          project.cutThreshold,
+          existingCuts
+        );
+        setProject((prev) => ({ ...prev, deltas, shots }));
+        showToast(
+          removing
+            ? `Removed cut near ${cachedFrames[closestIdx].t.toFixed(1)}s`
+            : `Added cut at ${cachedFrames[closestIdx].t.toFixed(1)}s`
+        );
+      }
+    },
+    [cachedFrames, project.deltas, project.duration, project.cutThreshold, showToast]
+  );
+
+  const handlePaletteChange = useCallback((key: keyof PaletteColors, hex: string) => {
+    setProject((prev) => ({
+      ...prev,
+      palette: { ...prev.palette, [key]: hex },
+    }));
+  }, []);
+
+  const handleUpdateShot = useCallback((index: number, patch: Partial<ShotItem>) => {
+    setProject((prev) => {
+      const next = prev.shots.map((s, i) => (i === index ? { ...s, ...patch } : s));
+      const maxEnd = next.reduce((acc, s) => Math.max(acc, s.end), prev.duration);
+      return { ...prev, shots: next, duration: Math.max(prev.duration, maxEnd) };
+    });
+  }, []);
+
+  const handleAddShot = useCallback(() => {
+    setProject((prev) => {
+      const lastEnd = prev.shots.length ? prev.shots[prev.shots.length - 1].end : 0;
+      const n = prev.shots.length + 1;
+      const newEnd = Number((lastEnd + 2.5).toFixed(2));
+      const newShot: ShotItem = {
+        id: 'S' + String(n).padStart(2, '0'),
+        start: Number(lastEnd.toFixed(2)),
+        end: newEnd,
+        script: `Beat ${n}: New scene narration`,
+        seen: '3D hero subject + environment props',
+        act: 'Smooth camera-linked animation',
+        camera: CAMERA_MOVES[n % CAMERA_MOVES.length],
+        label: 'cg_3d',
+        transition: 'Match-on-Action (C1 Velocity Carryover)',
+        thumb: makeDemoThumb(
+          `S${String(n).padStart(2, '0')} BEAT`,
+          prev.palette.bg,
+          prev.palette.accent,
+          n
+        ),
+      };
+      return {
+        ...prev,
+        duration: Math.max(prev.duration, newEnd),
+        shots: [...prev.shots, newShot],
+      };
+    });
+    showToast('Added new shot to timeline');
+  }, [showToast]);
+
+  const handleDeleteShot = useCallback(
+    (index: number) => {
+      setProject((prev) => ({
+        ...prev,
+        shots: renumberShots(prev.shots.filter((_, i) => i !== index)),
+      }));
+      showToast('Removed shot');
+    },
+    [showToast]
+  );
+
+  const handleSplitShot = useCallback(
+    (index: number) => {
+      setProject((prev) => ({
+        ...prev,
+        shots: splitShot(prev.shots, index),
+      }));
+      showToast('Split shot into two segments');
+    },
+    [showToast]
+  );
+
+  const handleReorderShot = useCallback((fromIndex: number, toIndex: number) => {
+    setProject((prev) => ({
+      ...prev,
+      shots: reorderShots(prev.shots, fromIndex, toIndex),
+    }));
+  }, []);
+
+  // Guaranteed async ZIP export (awaits full Contact Sheet thumbnail decoding first!)
+  const handleDownloadZip = useCallback(async () => {
+    if (project.shots.length === 0) {
+      showToast('Add at least one shot before exporting a pack.');
+      return;
+    }
+    setIsExporting(true);
+    try {
+      const pngBlob = await renderContactSheetBlob(project);
+      const pngBytes = pngBlob ? new Uint8Array(await pngBlob.arrayBuffer()) : new Uint8Array();
+      const entries = buildPackZipEntries(project, story, pngBytes);
+      const zip = createZipBlob(entries);
+      const isHf = project.renderTarget === 'hyperframes';
+      downloadBlob(zip, isHf ? 'rea_hyperframes_pack.zip' : 'rea_style_pack.zip');
+      showToast(
+        isHf
+          ? `Exported rea_hyperframes_pack.zip (${entries.length} files incl. index.html, package.json & setup_offline.sh)`
+          : `Exported rea_style_pack.zip (${entries.length} files + verified contact sheet)`
+      );
+    } catch {
+      showToast('Failed to assemble style pack ZIP.');
+    } finally {
+      setIsExporting(false);
+    }
+  }, [project, story, showToast]);
+
+  const handleDownloadSingleFile = useCallback(
+    (key: ExportFileKey) => {
+      const files = getExportFiles(project);
+      const item = files[key];
+      downloadBlob(new Blob([item.content], { type: item.mime }), item.name);
+      showToast(`Downloaded ${item.name}`);
+    },
+    [project, showToast]
+  );
+
+  const handleDownloadSheetPng = useCallback(async () => {
+    const blob = await renderContactSheetBlob(project);
+    if (blob) {
+      downloadBlob(blob, 'storyboard_contact_sheet.png');
+      showToast('Downloaded storyboard_contact_sheet.png');
+    }
+  }, [project, showToast]);
+
+  const handleReloadZip = useCallback(
+    async (file: File) => {
+      try {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const parsed = await parseStylePackZip(bytes, file.name);
+        const restoredShots = parsed.shots.map((s, idx) => ({
+          ...s,
+          thumb:
+            s.thumb ||
+            makeDemoThumb(s.id, parsed.palette.bg, parsed.palette.accent, idx),
+        }));
+        setCachedFrames([]);
+        setProject((prev) => ({
+          ...prev,
+          isDemo: false,
+          fileName: parsed.fileName,
+          width: parsed.width,
+          height: parsed.height,
+          duration: parsed.duration,
+          targetFps: parsed.targetFps,
+          bpm: parsed.bpm,
+          mood: parsed.mood,
+          contrastRatio: parsed.contrastRatio,
+          edgeDensity: parsed.edgeDensity,
+          flatRatio: parsed.flatRatio,
+          detectedStyleKey: parsed.detectedStyleKey,
+          renderTarget: parsed.renderTarget,
+          airGapped: parsed.airGapped,
+          palette: parsed.palette,
+          shots: restoredShots,
+        }));
+        if (parsed.story) {
+          setStory((prev) => ({ ...prev, ...parsed.story }));
+        }
+        showToast(`Reloaded Style DNA from ${parsed.fileName} (${restoredShots.length} shots)`);
+      } catch (err) {
+        showToast((err as Error)?.message || 'Failed to parse ZIP archive.');
+      }
+    },
+    [showToast]
+  );
+
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-900 transition-colors dark:bg-[#090c14] dark:text-slate-100">
+      <Header
+        activeStep={activeStep}
+        onSelectStep={setActiveStep}
+        onExportZip={handleDownloadZip}
+        isExporting={isExporting}
+        shotCount={project.shots.length}
+      />
+
+      {/* Quiet workspace utility bar (Theme toggle + local status + reset — keeps Top Bar clean) */}
+      <div className="border-b border-slate-200/80 bg-white/60 dark:border-slate-800/80 dark:bg-[#0c111d]/70">
+        <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-2 px-4 py-2 text-xs text-slate-500 sm:px-6 dark:text-slate-400">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-medium text-emerald-700 dark:text-emerald-400">
+              100% Offline Engine
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>Auto-saved locally</span>
+            <span aria-hidden="true" className="hidden sm:inline">
+              ·
+            </span>
+            <span className="hidden sm:inline">Press 1 / 2 / 3 to switch steps</span>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={handleResetWorkspace}
+              className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+            >
+              <RotateCcw className="h-3 w-3" aria-hidden="true" />
+              <span>Reset</span>
+            </button>
+
+            <div
+              role="group"
+              aria-label="Color theme"
+              className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-100 p-0.5 dark:border-slate-700 dark:bg-slate-900"
+            >
+              <button
+                type="button"
+                onClick={() => setTheme('light')}
+                aria-pressed={theme === 'light'}
+                className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold transition-colors ${
+                  theme === 'light'
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
+                }`}
+              >
+                <Sun className="h-3 w-3" aria-hidden="true" />
+                <span>White</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setTheme('dark')}
+                aria-pressed={theme === 'dark'}
+                className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold transition-colors ${
+                  theme === 'dark'
+                    ? 'bg-slate-800 text-white shadow-xs'
+                    : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
+                }`}
+              >
+                <Moon className="h-3 w-3" aria-hidden="true" />
+                <span>Black</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <main className="mx-auto max-w-[1280px] px-4 py-6 pb-16 sm:px-6">
+        {activeStep === 'analyze' && (
+          <AnalyzeStep
+            project={project}
+            videoFile={videoFile}
+            videoUrl={videoUrl}
+            videoRef={videoRef}
+            isScanning={isScanning}
+            scanProgress={scanProgress}
+            statusMessage={statusMessage}
+            hasCachedFrames={cachedFrames.length > 0}
+            previewTime={previewTime}
+            isPreviewPlaying={isPreviewPlaying}
+            onSelectFile={handleSelectFile}
+            onRunForensics={handleRunForensics}
+            onCancelScan={handleCancelScan}
+            onLoadDemo={handleLoadDemo}
+            onUpdateProject={(patch) => setProject((p) => ({ ...p, ...patch }))}
+            onCutThresholdChange={handleCutThresholdChange}
+            onPaletteChange={handlePaletteChange}
+            onSeekPreview={setPreviewTime}
+            onTogglePreviewPlay={() => setIsPreviewPlaying((p) => !p)}
+            onToggleCutAtTime={handleToggleCutAtTime}
+            onVideoLoadedMetadata={handleVideoLoadedMetadata}
+            onDownloadZip={handleDownloadZip}
+            onGoStory={() => setActiveStep('story')}
+          />
+        )}
+
+        {activeStep === 'pack' && (
+          <PackStep
+            project={project}
+            onUpdateProject={(patch) => setProject((p) => ({ ...p, ...patch }))}
+            onDownloadZip={handleDownloadZip}
+            onDownloadSingleFile={handleDownloadSingleFile}
+            onCopyText={copyText}
+            onDownloadSheetPng={handleDownloadSheetPng}
+            onUpdateShot={handleUpdateShot}
+            onAddShot={handleAddShot}
+            onDeleteShot={handleDeleteShot}
+            onSplitShot={handleSplitShot}
+            onReorderShot={handleReorderShot}
+            onGoStory={() => setActiveStep('story')}
+          />
+        )}
+
+        {activeStep === 'story' && (
+          <StoryStep
+            project={project}
+            story={story}
+            onUpdateProject={(patch) => setProject((p) => ({ ...p, ...patch }))}
+            onUpdateStory={(patch) => setStory((s) => ({ ...s, ...patch }))}
+            onReloadZip={handleReloadZip}
+            onCopyPrompt={(prompt) =>
+              copyText(prompt, 'Copied Master Prompt! Drop ZIP + paste into any AI.')
+            }
+            onDownloadPrompt={(prompt) => {
+              downloadBlob(
+                new Blob([prompt], { type: 'text/markdown' }),
+                'NEW_STORY_PROMPT.md'
+              );
+              showToast('Downloaded NEW_STORY_PROMPT.md');
+            }}
+            onOneClickLaunch={(prompt) => {
+              copyText(prompt, 'Prompt copied + downloading style pack ZIP!');
+              handleDownloadZip();
+            }}
+          />
+        )}
+      </main>
+
+      {/* Accessible toast notification */}
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed right-5 bottom-5 z-50 rounded-xl border border-blue-400/40 bg-slate-900 px-4 py-2.5 text-xs font-semibold text-slate-50 shadow-xl"
+        >
+          {toast}
+        </div>
+      )}
+    </div>
+  );
+}

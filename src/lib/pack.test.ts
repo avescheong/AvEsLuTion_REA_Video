@@ -1,0 +1,208 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { deflateRawSync } from 'node:zlib';
+import {
+  buildHyperFramesPackageJson,
+  buildNewStoryPrompt,
+  buildOfflineSetupSh,
+  buildPackZipEntries,
+  buildPipelineSh,
+  buildStarterHtml,
+  buildStyleSpecMd,
+  buildTimelineManifestJson,
+  computeStoryMetrics,
+  crc32,
+  createZipBytes,
+  escapeHtmlScript,
+  escapeMdCell,
+  evaluateHyperFramesPreflight,
+  getHyperFramesShader,
+  parseStylePackZip,
+  parseZipArchive,
+} from './pack';
+import { buildDemoProject } from './demoData';
+import { DEFAULT_STORY_CONFIG, HYPERFRAMES_VERSION } from '../types/studio';
+
+test('escapeMdCell and escapeHtmlScript sanitize unsafe characters', () => {
+  assert.equal(escapeMdCell('Line 1 | col\nLine 2'), 'Line 1 \\| col Line 2');
+  assert.equal(
+    escapeHtmlScript('{"x":"</script><!--"}'),
+    '{"x":"<\\/script><\\!--"}'
+  );
+});
+
+test('buildStarterHtml in HyperFrames mode exports v0.10.4 composition with data-no-timeline and registerFrameSource', () => {
+  const project = buildDemoProject();
+  project.renderTarget = 'hyperframes';
+  project.airGapped = true;
+  project.shots[0].script = 'Break test </script><img src=x>';
+
+  const html = buildStarterHtml(project);
+
+  assert.ok(html.includes('data-composition-id='), 'Must include data-composition-id');
+  assert.ok(html.includes('data-no-timeline'), 'Must include data-no-timeline to prevent 45s timeout trap');
+  assert.ok(html.includes('data-duration="12"'), 'Must include explicit data-duration');
+  assert.ok(html.includes('registerFrameSource'), 'Must register Three.js frame source');
+  assert.ok(html.includes('data-media-start="0"'), 'Audio hook must use data-media-start');
+  assert.ok(html.includes('./assets/vendor/three.module.min.js'), 'Air-gapped mode must reference vendored Three.js');
+  assert.ok(html.includes('new THREE.CatmullRomCurve3'), 'Must include CatmullRomCurve3 camera spline');
+  assert.ok(!html.includes('Break test </script>'), 'User script content must not close the <script> tag');
+
+  // Standalone mode switches cleanly to CDN importmap without HyperFrames attrs
+  project.renderTarget = 'standalone';
+  const standaloneHtml = buildStarterHtml(project);
+  assert.ok(!standaloneHtml.includes('data-no-timeline'));
+  assert.ok(standaloneHtml.includes('cdn.jsdelivr.net/npm/three'));
+});
+
+test('HyperFrames package.json, setup_offline.sh, and render_and_mux.sh include v0.10.4 air-gap controls', () => {
+  const project = buildDemoProject();
+  project.renderTarget = 'hyperframes';
+  project.airGapped = true;
+
+  const pkg = JSON.parse(buildHyperFramesPackageJson(project));
+  assert.equal(pkg.dependencies.hyperframes, HYPERFRAMES_VERSION);
+  assert.equal(pkg.engines.node, '>=22.19.0');
+
+  const setup = buildOfflineSetupSh(project);
+  assert.ok(setup.includes('hyperframes telemetry disable'));
+  assert.ok(setup.includes('hyperframes browser ensure'));
+  assert.ok(setup.includes('hyperframes models'));
+  assert.ok(setup.includes('three.module.min.js'));
+
+  const pipe = buildPipelineSh(project);
+  assert.ok(pipe.includes('PRODUCER_RESTRICT_PAGE_NETWORK=true'));
+  assert.ok(pipe.includes('hyperframes tts'));
+  assert.ok(pipe.includes('hyperframes transcribe'));
+  assert.ok(pipe.includes('hyperframes check'));
+  assert.ok(pipe.includes('hyperframes render index.html --gpu'));
+});
+
+test('evaluateHyperFramesPreflight detects WCAG contrast failures and timeline overlaps', () => {
+  const project = buildDemoProject();
+  const passing = evaluateHyperFramesPreflight(project);
+  assert.equal(passing.every((c) => c.passed), true);
+
+  project.palette = { ...project.palette, bg: '#0f172a', text: '#1e293b' };
+  project.shots[1].start = 0.5; // overlaps S01 (0..2)
+  const failing = evaluateHyperFramesPreflight(project);
+  assert.equal(failing.find((c) => c.id === 'wcag-contrast')?.passed, false);
+  assert.equal(failing.find((c) => c.id === 'blank-span-guard')?.passed, false);
+});
+
+test('buildStyleSpecMd escapes pipe characters and includes HyperFrames shader slugs', () => {
+  const project = buildDemoProject();
+  project.renderTarget = 'hyperframes';
+  project.shots[0].script = 'Fast | Cut | Hook';
+  const md = buildStyleSpecMd(project);
+  assert.ok(md.includes('Fast \\| Cut \\| Hook'));
+  assert.ok(md.includes(`HyperFrames v${HYPERFRAMES_VERSION}`));
+  assert.equal(getHyperFramesShader('Whip-Pan Blur Bridge (360° Shutter)').slug, 'whip-pan');
+  assert.ok(md.includes('`whip-pan`'));
+});
+
+test('buildNewStoryPrompt calculates VO budget and adapts to HyperFrames vs Standalone target', () => {
+  const project = buildDemoProject();
+  project.renderTarget = 'hyperframes';
+  const story = { ...DEFAULT_STORY_CONFIG, duration: 60, voGate: 'two_gate' as const };
+  const metrics = computeStoryMetrics(project, story);
+  assert.equal(metrics.targetShots, 25);
+  assert.equal(metrics.targetWords, 156);
+
+  const hfPrompt = buildNewStoryPrompt(project, story);
+  assert.ok(hfPrompt.includes('GATE 1 — GENERATE CLEAN VO SCRIPT'));
+  assert.ok(hfPrompt.includes('Kokoro-82M'));
+  assert.ok(hfPrompt.includes('data-no-timeline'));
+  assert.ok(hfPrompt.includes('npx hyperframes render --gpu'));
+
+  project.renderTarget = 'standalone';
+  const standalonePrompt = buildNewStoryPrompt(project, story);
+  assert.ok(standalonePrompt.includes('Standalone Playwright + FFmpeg'));
+  assert.ok(!standalonePrompt.includes('npx hyperframes render --gpu'));
+});
+
+test('buildPackZipEntries scaffolds 10 files for HyperFrames and 8 files for Standalone with full round-trip', async () => {
+  const project = buildDemoProject();
+  project.renderTarget = 'hyperframes';
+  project.airGapped = true;
+  project.contrastRatio = '5.2:1';
+  project.mood = 'Dramatic Low-Key (5.2:1)';
+  project.detectedStyleKey = 'fern';
+
+  const story = { ...DEFAULT_STORY_CONFIG, topic: 'Round Trip Topic' };
+  const hfEntries = buildPackZipEntries(project, story, new Uint8Array([1, 2, 3]));
+  assert.equal(hfEntries.length, 10);
+  assert.ok(hfEntries.some((e) => e.name === 'index.html'));
+  assert.ok(hfEntries.some((e) => e.name === 'package.json'));
+  assert.ok(hfEntries.some((e) => e.name === 'scripts/setup_offline.sh'));
+
+  const zipBytes = createZipBytes(hfEntries);
+  const parsed = await parseStylePackZip(zipBytes);
+  assert.equal(parsed.fileName, project.fileName);
+  assert.equal(parsed.renderTarget, 'hyperframes');
+  assert.equal(parsed.airGapped, true);
+  assert.equal(parsed.contrastRatio, '5.2:1');
+  assert.equal(parsed.detectedStyleKey, 'fern');
+  assert.equal(parsed.story?.topic, 'Round Trip Topic');
+
+  project.renderTarget = 'standalone';
+  const standaloneEntries = buildPackZipEntries(project, story, new Uint8Array([1, 2, 3]));
+  assert.equal(standaloneEntries.length, 8);
+  assert.ok(standaloneEntries.some((e) => e.name === 'src/rea_3d_starter.html'));
+});
+
+test('parseZipArchive handles Deflate (method 8) compressed ZIP archives', async () => {
+  const payload = buildTimelineManifestJson(
+    { ...buildDemoProject(), fileName: 'deflated_ref.mp4', width: 1920, height: 1080, bpm: 118, renderTarget: 'standalone' },
+    DEFAULT_STORY_CONFIG
+  );
+  const rawBytes = new TextEncoder().encode(payload);
+  const compressed = new Uint8Array(deflateRawSync(rawBytes));
+  const nameBytes = new TextEncoder().encode('refs/timeline.json');
+  const crc = crc32(rawBytes);
+
+  const lh = new DataView(new ArrayBuffer(30));
+  lh.setUint32(0, 0x04034b50, true);
+  lh.setUint16(4, 20, true);
+  lh.setUint16(8, 8, true); // Deflate
+  lh.setUint32(14, crc, true);
+  lh.setUint32(18, compressed.length, true);
+  lh.setUint32(22, rawBytes.length, true);
+  lh.setUint16(26, nameBytes.length, true);
+
+  const ch = new DataView(new ArrayBuffer(46));
+  ch.setUint32(0, 0x02014b50, true);
+  ch.setUint16(4, 20, true);
+  ch.setUint16(6, 20, true);
+  ch.setUint16(10, 8, true); // Deflate
+  ch.setUint32(16, crc, true);
+  ch.setUint32(20, compressed.length, true);
+  ch.setUint32(24, rawBytes.length, true);
+  ch.setUint16(28, nameBytes.length, true);
+  ch.setUint32(42, 0, true);
+
+  const cdOffset = 30 + nameBytes.length + compressed.length;
+  const cdSize = 46 + nameBytes.length;
+  const eocd = new DataView(new ArrayBuffer(22));
+  eocd.setUint32(0, 0x06054b50, true);
+  eocd.setUint16(8, 1, true);
+  eocd.setUint16(10, 1, true);
+  eocd.setUint32(12, cdSize, true);
+  eocd.setUint32(16, cdOffset, true);
+
+  const parts = [new Uint8Array(lh.buffer), nameBytes, compressed, new Uint8Array(ch.buffer), nameBytes, new Uint8Array(eocd.buffer)];
+  const full = new Uint8Array(parts.reduce((a, b) => a + b.length, 0));
+  let p = 0;
+  for (const part of parts) {
+    full.set(part, p);
+    p += part.length;
+  }
+
+  const files = await parseZipArchive(full);
+  assert.ok(files['refs/timeline.json']);
+  const parsed = await parseStylePackZip(full);
+  assert.equal(parsed.fileName, 'deflated_ref.mp4');
+  assert.equal(parsed.width, 1920);
+  assert.equal(parsed.bpm, 118);
+  assert.equal(parsed.renderTarget, 'standalone');
+});

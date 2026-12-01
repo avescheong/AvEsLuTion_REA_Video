@@ -1,0 +1,6 @@
+{
+  "name": "AvEsLuTion — REA Video Offline Studio",
+  "description": "Offline 3D video style reverse-engineering studio with HSV cut detection, optical flow camera tracking, Three.js starter export, and AI story prompt synthesis.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
