@@ -3,12 +3,17 @@ import { AlertCircle, Copy, Download, FolderInput, Rocket } from 'lucide-react';
 import {
   ContinuityModeKey,
   HYPERFRAMES_VERSION,
+  PRODUCTION_MODES,
+  ProductionModeSelection,
   QUICK_TOPICS,
   RenderTarget,
+  SOUND_GRAMMARS,
+  SoundGrammarSelection,
   StoryConfig,
   StudioProject,
 } from '../types/studio';
 import { buildNewStoryPrompt, computeStoryMetrics } from '../lib/pack';
+import { getActiveProductionMode, getActiveSoundGrammar } from '../lib/forensics';
 import { Simulator3DCanvas } from './Simulator3DCanvas';
 
 interface StoryStepProps {
@@ -143,6 +148,48 @@ export function StoryStep({
                   Enter a video topic (minimum 3 characters) before copying or exporting.
                 </span>
               )}
+            </label>
+
+            <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
+              Visual Production Mode
+              <select
+                aria-label="Story production mode"
+                value={project.productionMode}
+                onChange={(e) =>
+                  onUpdateProject({ productionMode: e.target.value as ProductionModeSelection })
+                }
+                className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              >
+                <option value="auto">
+                  Auto ({PRODUCTION_MODES[project.detectedProductionMode].shortName})
+                </option>
+                {Object.values(PRODUCTION_MODES).map((m) => (
+                  <option key={m.key} value={m.key}>
+                    {m.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
+              Sound Grammar Lock
+              <select
+                aria-label="Story sound grammar"
+                value={project.soundGrammar}
+                onChange={(e) =>
+                  onUpdateProject({ soundGrammar: e.target.value as SoundGrammarSelection })
+                }
+                className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              >
+                <option value="auto">
+                  Auto ({SOUND_GRAMMARS[project.detectedSoundGrammar].shortName})
+                </option>
+                {Object.values(SOUND_GRAMMARS).map((sg) => (
+                  <option key={sg.key} value={sg.key}>
+                    {sg.name}
+                  </option>
+                ))}
+              </select>
             </label>
 
             <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-800 sm:col-span-2 dark:text-slate-200">
@@ -397,8 +444,8 @@ export function StoryStep({
 
         <p className="mt-2.5 text-center text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
           {isHf
-            ? `Copies your tailored prompt and downloads the 10-file HyperFrames v${HYPERFRAMES_VERSION} offline project ZIP (index.html, package.json, setup_offline.sh, contact sheet & Three.js starter).`
-            : 'Copies your tailored prompt and downloads the 8-file Standalone ZIP with an async-verified contact sheet and Three.js starter.'}
+            ? `Copies your tailored prompt (${PRODUCTION_MODES[getActiveProductionMode(project.productionMode, project.detectedProductionMode)].shortName} · ${SOUND_GRAMMARS[getActiveSoundGrammar(project.soundGrammar, project.detectedSoundGrammar)].shortName}) and downloads the 12-file HyperFrames v${HYPERFRAMES_VERSION} + Autonomous Gemini Director ZIP.`
+            : 'Copies your tailored prompt and downloads the 10-file Standalone + Autonomous Gemini Director ZIP.'}
         </p>
       </aside>
     </div>

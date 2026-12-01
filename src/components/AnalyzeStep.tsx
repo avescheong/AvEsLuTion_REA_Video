@@ -16,12 +16,18 @@ import {
 import {
   PaletteColors,
   PRESETS,
+  PRODUCTION_MODES,
+  ProductionModeSelection,
+  SOUND_GRAMMARS,
+  SoundGrammarSelection,
   StudioProject,
   StylePresetSelection,
 } from '../types/studio';
 import {
   ensureAccessibleTextColor,
   getActivePreset,
+  getActiveProductionMode,
+  getActiveSoundGrammar,
   getContrastRatio,
 } from '../lib/forensics';
 import { DemoPreviewPlayer } from './DemoPreviewPlayer';
@@ -42,6 +48,7 @@ interface AnalyzeStepProps {
   onRunForensics: () => void;
   onCancelScan: () => void;
   onLoadDemo: () => void;
+  onLoadRetroDemo: () => void;
   onUpdateProject: (patch: Partial<StudioProject>) => void;
   onCutThresholdChange: (nextVal: number) => void;
   onPaletteChange: (key: keyof PaletteColors, hex: string) => void;
@@ -68,6 +75,7 @@ export function AnalyzeStep({
   onRunForensics,
   onCancelScan,
   onLoadDemo,
+  onLoadRetroDemo,
   onUpdateProject,
   onCutThresholdChange,
   onPaletteChange,
@@ -83,6 +91,12 @@ export function AnalyzeStep({
   const [advOpen, setAdvOpen] = useState(false);
 
   const activePreset = getActivePreset(project.stylePreset, project.detectedStyleKey);
+  const activeProdMode =
+    PRODUCTION_MODES[
+      getActiveProductionMode(project.productionMode, project.detectedProductionMode)
+    ];
+  const activeSound =
+    SOUND_GRAMMARS[getActiveSoundGrammar(project.soundGrammar, project.detectedSoundGrammar)];
   const cpm =
     project.duration > 0
       ? ((project.shots.length / project.duration) * 60).toFixed(1)
@@ -189,7 +203,16 @@ export function AnalyzeStep({
               className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Load Built-in Demo</span>
+              <span>Load 3D Demo</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onLoadRetroDemo}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50/70 px-3 py-1.5 text-xs font-semibold text-blue-700 transition-colors hover:border-blue-400 hover:bg-blue-100/70 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-300"
+            >
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Load 2.5D Retro Demo</span>
             </button>
 
             <button
@@ -207,7 +230,7 @@ export function AnalyzeStep({
 
         {/* Advanced Settings Drawer */}
         {advOpen && (
-          <div className="mt-4 grid grid-cols-1 gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2 lg:grid-cols-4 dark:border-slate-800 dark:bg-[#0c111d]">
+          <div className="mt-4 grid grid-cols-1 gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2 lg:grid-cols-3 dark:border-slate-800 dark:bg-[#0c111d]">
             <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
               Style Archetype Override
               <select
@@ -225,7 +248,53 @@ export function AnalyzeStep({
                 ))}
               </select>
               <span className="font-normal text-[11px] text-slate-500 dark:text-slate-400">
-                Overrides auto classification across exports &amp; 3D preview.
+                Overrides auto classification across exports &amp; live preview.
+              </span>
+            </label>
+
+            <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
+              Visual Production Mode
+              <select
+                value={project.productionMode}
+                onChange={(e) =>
+                  onUpdateProject({ productionMode: e.target.value as ProductionModeSelection })
+                }
+                className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              >
+                <option value="auto">
+                  Auto-Route ({PRODUCTION_MODES[project.detectedProductionMode].shortName})
+                </option>
+                {Object.values(PRODUCTION_MODES).map((m) => (
+                  <option key={m.key} value={m.key}>
+                    {m.name}
+                  </option>
+                ))}
+              </select>
+              <span className="font-normal text-[11px] text-slate-500 dark:text-slate-400">
+                Routes illustrated styles to 2.5D parallax cutouts instead of stiff code puppets.
+              </span>
+            </label>
+
+            <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
+              Sound Grammar Lock
+              <select
+                value={project.soundGrammar}
+                onChange={(e) =>
+                  onUpdateProject({ soundGrammar: e.target.value as SoundGrammarSelection })
+                }
+                className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              >
+                <option value="auto">
+                  Auto-Detect ({SOUND_GRAMMARS[project.detectedSoundGrammar].shortName})
+                </option>
+                {Object.values(SOUND_GRAMMARS).map((sg) => (
+                  <option key={sg.key} value={sg.key}>
+                    {sg.name}
+                  </option>
+                ))}
+              </select>
+              <span className="font-normal text-[11px] text-slate-500 dark:text-slate-400">
+                Prevents unwanted background music on dry-VO + SFX reference styles.
               </span>
             </label>
 
@@ -277,7 +346,7 @@ export function AnalyzeStep({
                 <option value={24}>Cinematic 24 fps</option>
               </select>
               <span className="font-normal text-[11px] text-slate-500 dark:text-slate-400">
-                Written to Three.js starter and FFmpeg mux script.
+                Written to Three.js / HyperFrames starter and FFmpeg mux script.
               </span>
             </label>
           </div>
@@ -310,8 +379,9 @@ export function AnalyzeStep({
             Style DNA Active: {activePreset.name}
           </h2>
           <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
-            {project.shots.length} shots · {project.mood} · {project.fileName}
-            {project.isDemo ? ' (Built-in Demo)' : ''}
+            {activeProdMode.shortName} · {activeSound.shortName} · {project.shots.length} shots ·{' '}
+            {project.mood} · {project.fileName}
+            {project.isDemo ? ' (Demo)' : ''}
           </p>
         </div>
 
@@ -352,43 +422,49 @@ export function AnalyzeStep({
         </div>
 
         <div className="grid grid-cols-2 divide-x divide-y divide-slate-200 sm:grid-cols-3 lg:grid-cols-6 lg:divide-y-0 dark:divide-slate-800">
-          <div className="p-4">
-            <div className="text-xs text-slate-500 dark:text-slate-400">Detected Style</div>
-            <div className="mt-1 truncate text-sm font-bold text-slate-900 dark:text-slate-100">
-              {activePreset.shortName}
+          <div className="min-w-0 p-4">
+            <div className="text-xs text-slate-500 dark:text-slate-400">Production Mode</div>
+            <div
+              data-testid="kpi-production-mode"
+              className="mt-1 truncate text-sm font-bold text-slate-900 dark:text-slate-100"
+            >
+              {activeProdMode.shortName}
             </div>
           </div>
-          <div className="p-4">
+          <div className="min-w-0 p-4">
+            <div className="text-xs text-slate-500 dark:text-slate-400">Sound Grammar</div>
+            <div
+              data-testid="kpi-sound-grammar"
+              className="mt-1 truncate text-sm font-bold text-slate-900 dark:text-slate-100"
+            >
+              {activeSound.shortName}
+            </div>
+          </div>
+          <div className="min-w-0 p-4">
             <div className="text-xs text-slate-500 dark:text-slate-400">Resolution</div>
             <div className="mt-1 font-mono text-base font-bold tabular-nums text-blue-600 dark:text-blue-400">
               {project.width}×{project.height}
             </div>
           </div>
-          <div className="p-4">
-            <div className="text-xs text-slate-500 dark:text-slate-400">Duration</div>
-            <div className="mt-1 font-mono text-base font-bold tabular-nums text-blue-600 dark:text-blue-400">
-              {project.duration.toFixed(1)}s
-            </div>
-          </div>
-          <div className="p-4">
+          <div className="min-w-0 p-4">
             <div className="text-xs text-slate-500 dark:text-slate-400">Detected Shots</div>
             <div
               data-testid="kpi-shots"
               className="mt-1 font-mono text-base font-bold tabular-nums text-blue-600 dark:text-blue-400"
             >
-              {project.shots.length}
+              {project.shots.length} ({project.duration.toFixed(1)}s)
             </div>
           </div>
-          <div className="p-4">
+          <div className="min-w-0 p-4">
             <div className="text-xs text-slate-500 dark:text-slate-400">Cuts / Min</div>
             <div className="mt-1 font-mono text-base font-bold tabular-nums text-blue-600 dark:text-blue-400">
               {cpm}
             </div>
           </div>
-          <div className="p-4">
+          <div className="min-w-0 p-4">
             <div className="text-xs text-slate-500 dark:text-slate-400">Audio BPM</div>
             <div className="mt-1 font-mono text-base font-bold tabular-nums text-blue-600 dark:text-blue-400">
-              {project.bpm ? project.bpm : 'Silent'}
+              {project.bpm ? project.bpm : 'Zero-Music'}
             </div>
           </div>
         </div>

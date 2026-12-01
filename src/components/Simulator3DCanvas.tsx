@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Eye, EyeOff, Pause, Play } from 'lucide-react';
 import { CAMERA_MOVES, StoryConfig, StudioProject } from '../types/studio';
-import { getActivePreset } from '../lib/forensics';
+import { getActivePreset, getActiveProductionMode } from '../lib/forensics';
 import { computeStoryMetrics } from '../lib/pack';
 
 interface Simulator3DCanvasProps {
@@ -31,6 +31,8 @@ export function Simulator3DCanvas({ project, story }: Simulator3DCanvasProps) {
 
   const metrics = computeStoryMetrics(project, story);
   const preset = getActivePreset(project.stylePreset, project.detectedStyleKey);
+  const prodMode = getActiveProductionMode(project.productionMode, project.detectedProductionMode);
+  const is25D = prodMode === 'parallax_25d' || preset.key === 'zelva';
   const dur = Math.max(5, Math.min(Number(story.duration) || 60, 180));
   const shotDur = dur / Math.max(1, metrics.targetShots);
 
@@ -155,101 +157,186 @@ export function Simulator3DCanvas({ project, story }: Simulator3DCanvasProps) {
       rotX = 0.26 + Math.cos(t * 4.8) * 0.04;
     }
 
-    // 3. Perspective 3D ground grid
-    ctx.strokeStyle = `${project.palette.primary}55`;
-    ctx.lineWidth = 1;
-    for (let gx = -4; gx <= 4; gx++) {
-      const a = project3D(gx - camX, -1.25, 2.0, W, H, fov);
-      const b = project3D(gx - camX, -1.25, 11.0, W, H, fov);
+    if (is25D) {
+      // 2.5D Z-Depth Parallax Cutout Stage (BG Z=-6, Prop Z=-2, Breathing Character Z=0, FG Z=+1.5)
+      const pan = Math.sin(t * 0.9) * 18 - camX * 14;
+      const dollyZoom = 1 + (5.0 - camZ) * 0.08;
+
+      ctx.save();
+      ctx.translate(W / 2, H / 2);
+      ctx.scale(dollyZoom, dollyZoom);
+      ctx.translate(-W / 2, -H / 2);
+
+      // Layer 1 (Z=-6): Empty background set moving slowly (0.35x parallax)
+      const bgShift = pan * 0.35;
+      ctx.fillStyle = `${project.palette.primary}22`;
+      for (let col = -1; col <= 3; col++) {
+        ctx.fillRect(bgShift + col * (W * 0.34), H * 0.14, W * 0.18, H * 0.62);
+      }
+      // Editorial light shaft
+      const shaft = ctx.createLinearGradient(W * 0.1 + bgShift, 0, W * 0.7 + bgShift, H * 0.85);
+      shaft.addColorStop(0, `${project.palette.accent}35`);
+      shaft.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = shaft;
       ctx.beginPath();
-      ctx.moveTo(a[0], a[1]);
-      ctx.lineTo(b[0], b[1]);
-      ctx.stroke();
-    }
-    for (let gz = 2.5; gz <= 10.5; gz += 1.2) {
-      const a = project3D(-4 - camX, -1.25, gz, W, H, fov);
-      const b = project3D(4 - camX, -1.25, gz, W, H, fov);
-      ctx.beginPath();
-      ctx.moveTo(a[0], a[1]);
-      ctx.lineTo(b[0], b[1]);
-      ctx.stroke();
-    }
-
-    // 4. 3D hero geometry (adapted to active Style Archetype)
-    const rawVerts: Array<[number, number, number]> = [
-      [-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1],
-      [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1],
-    ];
-    const scaleY = styleKey === 'vox' ? 1.15 : styleKey === 'roblox' ? 1.25 : 0.85;
-    const scaleX = styleKey === 'vox' ? 1.2 : 0.85;
-    const scaleZ = styleKey === 'vox' ? 0.14 : 0.85;
-
-    const verts = rawVerts.map(([vx, vy, vz]) => {
-      const x = vx * scaleX;
-      const y = vy * scaleY;
-      const z = vz * scaleZ;
-      const cy = Math.cos(rotY);
-      const sy = Math.sin(rotY);
-      const x1 = x * cy - z * sy;
-      const z1 = x * sy + z * cy;
-      const cx = Math.cos(rotX);
-      const sx = Math.sin(rotX);
-      const y2 = y * cx - z1 * sx;
-      const z2 = y * sx + z1 * cx;
-      return { x: x1 - camX, y: y2 + Math.sin(t * 2.4) * 0.11, z: z2 + camZ };
-    });
-
-    const faces = [
-      { idx: [0, 1, 2, 3], col: project.palette.primary },
-      { idx: [4, 5, 6, 7], col: project.palette.accent },
-      { idx: [0, 1, 5, 4], col: project.palette.primary },
-      { idx: [2, 3, 7, 6], col: project.palette.accent },
-      { idx: [1, 2, 6, 5], col: project.palette.accent },
-      { idx: [0, 3, 7, 4], col: project.palette.primary },
-    ]
-      .map((f) => ({
-        ...f,
-        depth: f.idx.reduce((acc, k) => acc + verts[k].z, 0) / 4,
-      }))
-      .sort((a, b) => b.depth - a.depth);
-
-    faces.forEach((f, fi) => {
-      const pts = f.idx.map((k) => project3D(verts[k].x, verts[k].y, verts[k].z, W, H, fov));
-      ctx.beginPath();
-      pts.forEach((pt, pi) => (pi === 0 ? ctx.moveTo(pt[0], pt[1]) : ctx.lineTo(pt[0], pt[1])));
+      ctx.moveTo(W * 0.15 + bgShift, 0);
+      ctx.lineTo(W * 0.52 + bgShift, 0);
+      ctx.lineTo(W * 0.86 + bgShift, H);
+      ctx.lineTo(W * 0.38 + bgShift, H);
       ctx.closePath();
-      ctx.fillStyle = f.col;
-      ctx.globalAlpha = 0.72 + fi / 18;
       ctx.fill();
-      ctx.globalAlpha = 1;
-      ctx.strokeStyle = styleKey === 'pixel' ? '#38bdf8' : 'rgba(255,255,255,0.45)';
-      ctx.lineWidth = styleKey === 'pixel' ? 1.8 : 1.1;
-      ctx.stroke();
-    });
 
-    // Rick Clips 2D stickman billboard overlay in 3D space
-    if (styleKey === 'rick') {
-      const [sx, sy] = project3D(-1.35 - camX * 0.5, -0.35, camZ - 0.6, W, H, fov);
-      ctx.strokeStyle = '#ffffff';
+      // Layer 2 (Z=-2): Literal prop anchor card (0.75x parallax)
+      const propX = W * 0.72 + pan * 0.75;
+      const propY = H * 0.56 + Math.sin(t * 2.8) * 3;
+      ctx.save();
+      ctx.translate(propX, propY);
+      ctx.rotate(-0.08 + Math.sin(t * 1.9) * 0.03);
+      ctx.fillStyle = project.palette.accent;
+      ctx.strokeStyle = '#090b10';
       ctx.lineWidth = 2.6;
-      ctx.beginPath();
-      ctx.arc(sx, sy - 26, 9, 0, Math.PI * 2);
-      ctx.moveTo(sx, sy - 17);
-      ctx.lineTo(sx, sy + 6);
-      ctx.moveTo(sx - 12, sy - 8);
-      ctx.lineTo(sx + 14, sy - 12 + Math.sin(t * 5) * 4);
-      ctx.moveTo(sx, sy + 6);
-      ctx.lineTo(sx - 9, sy + 24);
-      ctx.moveTo(sx, sy + 6);
-      ctx.lineTo(sx + 9, sy + 24);
-      ctx.stroke();
-    }
+      ctx.fillRect(-24, -18, 48, 36);
+      ctx.strokeRect(-24, -18, 48, 36);
+      ctx.fillStyle = '#090b10';
+      ctx.font = '800 9px "JetBrains Mono", monospace';
+      ctx.fillText('PROP', -14, 3);
+      ctx.restore();
 
-    // Engineered Within pixelation / scanline overlay
-    if (styleKey === 'pixel') {
-      ctx.fillStyle = 'rgba(0,0,0,0.18)';
-      for (let py = 0; py < H; py += 4) {
-        ctx.fillRect(0, py, W, 1);
+      // Layer 3 (Z=0): Hand-inked caricature cutout with breathing + subtle weight sway (1.0x parallax)
+      const charX = W * 0.44 + pan;
+      const charY = H * 0.68;
+      const breath = 1 + 0.022 * Math.sin(t * 2.2);
+      const sway = Math.sin(t * 1.4) * 0.04;
+      ctx.save();
+      ctx.translate(charX, charY);
+      ctx.rotate(sway);
+      ctx.scale(1 / Math.sqrt(breath), breath);
+      // Shoulders / coat silhouette
+      ctx.fillStyle = project.palette.primary;
+      ctx.strokeStyle = '#05070c';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(-28, -56, 56, 62, 12);
+      ctx.fill();
+      ctx.stroke();
+      // Expressive caricature head (1:3.5 proportion)
+      ctx.fillStyle = '#fef3c7';
+      ctx.beginPath();
+      ctx.ellipse(0, -78, 22, 26, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // Ink brow & cross-hatch shadow detail
+      ctx.fillStyle = '#090b10';
+      ctx.fillRect(-13, -84, 9, 3);
+      ctx.fillRect(4, -85, 9, 3);
+      ctx.beginPath();
+      ctx.arc(-8, -77, 2.5, 0, Math.PI * 2);
+      ctx.arc(8, -77, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Layer 4 (Z=+1.5): Foreground parallax occluder (1.55x parallax)
+      const fgX = -12 + pan * 1.55;
+      ctx.fillStyle = 'rgba(5, 7, 12, 0.72)';
+      ctx.fillRect(fgX, H * 0.25, W * 0.14, H * 0.75);
+      ctx.restore();
+    } else {
+      // 3. Perspective 3D ground grid
+      ctx.strokeStyle = `${project.palette.primary}55`;
+      ctx.lineWidth = 1;
+      for (let gx = -4; gx <= 4; gx++) {
+        const a = project3D(gx - camX, -1.25, 2.0, W, H, fov);
+        const b = project3D(gx - camX, -1.25, 11.0, W, H, fov);
+        ctx.beginPath();
+        ctx.moveTo(a[0], a[1]);
+        ctx.lineTo(b[0], b[1]);
+        ctx.stroke();
+      }
+      for (let gz = 2.5; gz <= 10.5; gz += 1.2) {
+        const a = project3D(-4 - camX, -1.25, gz, W, H, fov);
+        const b = project3D(4 - camX, -1.25, gz, W, H, fov);
+        ctx.beginPath();
+        ctx.moveTo(a[0], a[1]);
+        ctx.lineTo(b[0], b[1]);
+        ctx.stroke();
+      }
+
+      // 4. 3D hero geometry (adapted to active Style Archetype)
+      const rawVerts: Array<[number, number, number]> = [
+        [-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1],
+        [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1],
+      ];
+      const scaleY = styleKey === 'vox' ? 1.15 : styleKey === 'roblox' ? 1.25 : 0.85;
+      const scaleX = styleKey === 'vox' ? 1.2 : 0.85;
+      const scaleZ = styleKey === 'vox' ? 0.14 : 0.85;
+
+      const verts = rawVerts.map(([vx, vy, vz]) => {
+        const x = vx * scaleX;
+        const y = vy * scaleY;
+        const z = vz * scaleZ;
+        const cy = Math.cos(rotY);
+        const sy = Math.sin(rotY);
+        const x1 = x * cy - z * sy;
+        const z1 = x * sy + z * cy;
+        const cx = Math.cos(rotX);
+        const sx = Math.sin(rotX);
+        const y2 = y * cx - z1 * sx;
+        const z2 = y * sx + z1 * cx;
+        return { x: x1 - camX, y: y2 + Math.sin(t * 2.4) * 0.11, z: z2 + camZ };
+      });
+
+      const faces = [
+        { idx: [0, 1, 2, 3], col: project.palette.primary },
+        { idx: [4, 5, 6, 7], col: project.palette.accent },
+        { idx: [0, 1, 5, 4], col: project.palette.primary },
+        { idx: [2, 3, 7, 6], col: project.palette.accent },
+        { idx: [1, 2, 6, 5], col: project.palette.accent },
+        { idx: [0, 3, 7, 4], col: project.palette.primary },
+      ]
+        .map((f) => ({
+          ...f,
+          depth: f.idx.reduce((acc, k) => acc + verts[k].z, 0) / 4,
+        }))
+        .sort((a, b) => b.depth - a.depth);
+
+      faces.forEach((f, fi) => {
+        const pts = f.idx.map((k) => project3D(verts[k].x, verts[k].y, verts[k].z, W, H, fov));
+        ctx.beginPath();
+        pts.forEach((pt, pi) => (pi === 0 ? ctx.moveTo(pt[0], pt[1]) : ctx.lineTo(pt[0], pt[1])));
+        ctx.closePath();
+        ctx.fillStyle = f.col;
+        ctx.globalAlpha = 0.72 + fi / 18;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = styleKey === 'pixel' ? '#38bdf8' : 'rgba(255,255,255,0.45)';
+        ctx.lineWidth = styleKey === 'pixel' ? 1.8 : 1.1;
+        ctx.stroke();
+      });
+
+      // Rick Clips 2D stickman billboard overlay in 3D space
+      if (styleKey === 'rick' || prodMode === 'hybrid_3d_2d') {
+        const [sx, sy] = project3D(-1.35 - camX * 0.5, -0.35, camZ - 0.6, W, H, fov);
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.arc(sx, sy - 26, 9, 0, Math.PI * 2);
+        ctx.moveTo(sx, sy - 17);
+        ctx.lineTo(sx, sy + 6);
+        ctx.moveTo(sx - 12, sy - 8);
+        ctx.lineTo(sx + 14, sy - 12 + Math.sin(t * 5) * 4);
+        ctx.moveTo(sx, sy + 6);
+        ctx.lineTo(sx - 9, sy + 24);
+        ctx.moveTo(sx, sy + 6);
+        ctx.lineTo(sx + 9, sy + 24);
+        ctx.stroke();
+      }
+
+      // Engineered Within pixelation / scanline overlay
+      if (styleKey === 'pixel') {
+        ctx.fillStyle = 'rgba(0,0,0,0.18)';
+        for (let py = 0; py < H; py += 4) {
+          ctx.fillRect(0, py, W, 1);
+        }
       }
     }
 
@@ -283,10 +370,10 @@ export function Simulator3DCanvas({ project, story }: Simulator3DCanvasProps) {
     // 6. Top shot & archetype badge
     ctx.fillStyle = 'rgba(11, 17, 32, 0.78)';
     ctx.fillRect(8, 8, W - 16, 22);
-    ctx.fillStyle = '#93c5fd';
+    ctx.fillStyle = is25D ? '#facc15' : '#93c5fd';
     ctx.font = '600 10px "JetBrains Mono", monospace';
     ctx.fillText(
-      `S${String(shotIdx + 1).padStart(2, '0')}/${metrics.targetShots} · ${preset.shortName}`,
+      `S${String(shotIdx + 1).padStart(2, '0')}/${metrics.targetShots} · ${is25D ? '2.5D Parallax' : preset.shortName}`,
       14,
       23
     );
@@ -301,7 +388,7 @@ export function Simulator3DCanvas({ project, story }: Simulator3DCanvasProps) {
     ctx.font = `800 ${capSize}px "Plus Jakarta Sans", sans-serif`;
     ctx.lineWidth = 4;
     ctx.strokeStyle = '#000000';
-    ctx.fillStyle = styleKey === 'rick' ? '#facc15' : project.palette.text;
+    ctx.fillStyle = styleKey === 'rick' || is25D ? '#facc15' : project.palette.text;
 
     const maxLineW = W - 26;
     const words = rawCaption.split(/\s+/);
@@ -386,6 +473,7 @@ export function Simulator3DCanvas({ project, story }: Simulator3DCanvasProps) {
           ref={canvasRef}
           data-testid="sim3d-canvas"
           data-style={preset.key}
+          data-mode={prodMode}
           data-aspect={metrics.aspect}
           width={dims.w}
           height={dims.h}

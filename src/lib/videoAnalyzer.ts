@@ -1,10 +1,18 @@
-import { CachedFrameMetric, PaletteColors, StylePresetKey } from '../types/studio';
+import {
+  CachedFrameMetric,
+  PaletteColors,
+  ProductionMode,
+  SoundGrammar,
+  StylePresetKey,
+} from '../types/studio';
 import {
   autoClassifyStyle,
   bhattacharyyaDist,
   computeHsvHistAndStats,
   computeSobelAndFlat,
   detectCutsFromFrames,
+  detectProductionMode,
+  detectSoundGrammarFromPcm,
   estimateBpmFromPcm,
   estimateCameraFlow,
   kMeansPalette,
@@ -18,6 +26,7 @@ export interface VideoAnalysisProgress {
 export interface VideoAnalysisResult {
   bpm: number;
   audioBins: number[];
+  detectedSoundGrammar: SoundGrammar;
   frames: CachedFrameMetric[];
   palette: PaletteColors;
   contrastRatio: string;
@@ -25,6 +34,7 @@ export interface VideoAnalysisResult {
   edgeDensity: number;
   flatRatio: number;
   detectedStyleKey: StylePresetKey;
+  detectedProductionMode: ProductionMode;
   deltas: ReturnType<typeof detectCutsFromFrames>['deltas'];
   shots: ReturnType<typeof detectCutsFromFrames>['shots'];
 }
@@ -58,20 +68,26 @@ function seekVideo(video: HTMLVideoElement, time: number, signal?: AbortSignal):
   });
 }
 
-async function analyzeAudioOffline(file: File): Promise<{ bpm: number; bins: number[] }> {
+async function analyzeAudioOffline(
+  file: File
+): Promise<{ bpm: number; bins: number[]; soundGrammar: SoundGrammar }> {
   try {
     const buf = await file.arrayBuffer();
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     const ctx = new AudioCtx();
     try {
       const audioBuf = await ctx.decodeAudioData(buf.slice(0));
       const channel = audioBuf.getChannelData(0);
-      return estimateBpmFromPcm(channel, audioBuf.sampleRate, 96);
+      const { bpm, bins } = estimateBpmFromPcm(channel, audioBuf.sampleRate, 96);
+      const soundGrammar = detectSoundGrammarFromPcm(channel, audioBuf.sampleRate, bpm);
+      return { bpm, bins, soundGrammar };
     } finally {
       await ctx.close();
     }
   } catch {
-    return { bpm: 0, bins: [] };
+    return { bpm: 0, bins: [], soundGrammar: 'zero_music_sfx' };
   }
 }
 
@@ -89,7 +105,7 @@ export async function runOfflineVideoForensics(params: {
   const dur = Math.min(videoEl.duration || 10, 180);
   const totalSamples = Math.max(2, Math.floor(dur * sampleFps));
 
-  onProgress({ percent: 4, stage: 'Decoding audio track for onset-flux BPM analysis...' });
+  onProgress({ percent: 4, stage: 'Decoding audio track for BPM & Sound Grammar analysis...' });
   const audioRes = await analyzeAudioOffline(file);
   if (signal?.aborted) throw new DOMException('Scan cancelled', 'AbortError');
 
@@ -183,13 +199,24 @@ export async function runOfflineVideoForensics(params: {
       : avgLum > 150
       ? `Bright High-Key (${kfRatio}:1)`
       : `Balanced Cinematic PBR (${kfRatio}:1)`;
-  const detectedStyleKey = autoClassifyStyle(width, height, dur, shots.length, avgLum, audioRes.bpm);
+  const detectedStyleKey = autoClassifyStyle(
+    width,
+    height,
+    dur,
+    shots.length,
+    avgLum,
+    audioRes.bpm,
+    edgeDensity,
+    flatRatio
+  );
+  const detectedProductionMode = detectProductionMode(edgeDensity, flatRatio, detectedStyleKey);
 
   onProgress({ percent: 100, stage: 'Forensics complete.' });
 
   return {
     bpm: audioRes.bpm,
     audioBins: audioRes.bins,
+    detectedSoundGrammar: audioRes.soundGrammar,
     frames,
     palette,
     contrastRatio,
@@ -197,7 +224,9 @@ export async function runOfflineVideoForensics(params: {
     edgeDensity,
     flatRatio,
     detectedStyleKey,
+    detectedProductionMode,
     deltas,
     shots,
   };
 }
+

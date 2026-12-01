@@ -4,7 +4,12 @@ import {
   OpticalFlowVector,
   PaletteColors,
   PRESETS,
+  ProductionMode,
+  ProductionModeSelection,
+  SCENE_RECIPES,
   ShotItem,
+  SoundGrammar,
+  SoundGrammarSelection,
   StylePresetInfo,
   StylePresetKey,
   StylePresetSelection,
@@ -71,16 +76,116 @@ export function autoClassifyStyle(
   dur: number,
   shotCount: number,
   avgLum: number,
-  bpm: number
+  bpm: number,
+  edgeDensity = 0.14,
+  flatRatio = 0.4
 ): StylePresetKey {
   const cpm = dur > 0 ? (shotCount / dur) * 60 : 25;
   const isLandscape = w > h;
+  // Hand-inked retro 2.5D caricature / illustrated shorts: high flat shading + crisp ink edges, often zero/low music
+  if (!isLandscape && flatRatio >= 0.48 && edgeDensity >= 0.13) return 'zelva';
   if (isLandscape && avgLum < 105) return 'fern';
   if (isLandscape) return 'vox';
   if (avgLum > 160 && cpm >= 20) return 'roblox';
   if (bpm >= 122 && cpm >= 28) return 'pixel';
   if (cpm >= 32) return 'zack';
   return 'rick';
+}
+
+/**
+ * Routes a reference video into the right visual production pipeline based on measured
+ * Sobel edge density, flat shading ratio, and active style archetype (fixes Mistake #1:
+ * never force Pure 3D Code on hand-inked/illustrated 2.5D styles).
+ */
+export function detectProductionMode(
+  edgeDensity: number,
+  flatRatio: number,
+  styleKey: StylePresetKey
+): ProductionMode {
+  if (styleKey === 'zelva' || styleKey === 'vox') return 'parallax_25d';
+  if (styleKey === 'rick') return 'hybrid_3d_2d';
+  if (flatRatio >= 0.48 && edgeDensity >= 0.13) return 'parallax_25d';
+  if (flatRatio >= 0.44 && edgeDensity >= 0.09) return 'hybrid_3d_2d';
+  return 'pure_3d';
+}
+
+export function getActiveProductionMode(
+  selection: ProductionModeSelection,
+  detected: ProductionMode
+): ProductionMode {
+  return selection === 'auto' ? detected : selection;
+}
+
+export function getActiveSoundGrammar(
+  selection: SoundGrammarSelection,
+  detected: SoundGrammar
+): SoundGrammar {
+  return selection === 'auto' ? detected : selection;
+}
+
+/**
+ * Classifies reference audio into Zero-Music Dry VO + SFX vs Beat-Synced BGM vs Ambient Doc
+ * by measuring sustained energy floor (P15/P85 ratio), speech pause ratio, and BPM lock.
+ */
+export function detectSoundGrammarFromPcm(
+  samples: Float32Array,
+  sampleRate: number,
+  bpm: number
+): SoundGrammar {
+  if (!samples.length || sampleRate <= 0) return 'zero_music_sfx';
+
+  const frameLen = Math.max(1, Math.round(sampleRate * 0.025)); // 25ms RMS windows
+  const numFrames = Math.floor(samples.length / frameLen);
+  if (numFrames < 10) return bpm >= 95 ? 'beat_synced_bgm' : 'zero_music_sfx';
+
+  const rmsList: number[] = [];
+  let maxRms = 0;
+  for (let f = 0; f < numFrames; f++) {
+    let sq = 0;
+    const base = f * frameLen;
+    const stride = Math.max(1, Math.floor(frameLen / 32));
+    let cnt = 0;
+    for (let j = 0; j < frameLen && base + j < samples.length; j += stride) {
+      const v = samples[base + j];
+      sq += v * v;
+      cnt++;
+    }
+    const r = Math.sqrt(sq / Math.max(1, cnt));
+    rmsList.push(r);
+    if (r > maxRms) maxRms = r;
+  }
+
+  if (maxRms < 0.003) return 'zero_music_sfx';
+
+  const sorted = [...rmsList].sort((a, b) => a - b);
+  const p15 = sorted[Math.floor(sorted.length * 0.15)];
+  const p85 = Math.max(1e-5, sorted[Math.floor(sorted.length * 0.85)]);
+  const floorRatio = p15 / p85;
+
+  const pauseThreshold = p85 * 0.14;
+  const pauseFrames = rmsList.filter((r) => r <= pauseThreshold).length;
+  const pauseRatio = pauseFrames / rmsList.length;
+
+  // Dry voiceover + SFX has distinct silent/room-tone pauses between clauses and a low sustained floor
+  if (floorRatio < 0.12 || pauseRatio >= 0.22 || bpm === 0) {
+    return 'zero_music_sfx';
+  }
+  if (bpm >= 95 && floorRatio >= 0.2) {
+    return 'beat_synced_bgm';
+  }
+  return 'ambient_doc';
+}
+
+export function suggestSceneRecipe(camera: string, idx: number, total: number): string {
+  if (idx === 0) return 'Villain Walking at Camera';
+  if (idx === total - 1) return 'Final Punch-In Payoff';
+  if (camera.includes('Truck') || camera.includes('Pan')) return 'Crowd Sideways Sweep';
+  if (camera.includes('Crash Zoom')) return 'Evidence Slam on Table';
+  if (camera.includes('Static')) return 'Victim Tight Close-Up';
+  if (camera.includes('Dolly-In')) return 'Parallax Street Dolly';
+  if (camera.includes('Tilt') || camera.includes('Pedestal')) return 'Looming Silhouette';
+  if (camera.includes('Orbit')) return 'Dramatic Desk Reveal';
+  return SCENE_RECIPES[idx % SCENE_RECIPES.length];
 }
 
 export interface HsvFrameStats {
@@ -610,6 +715,7 @@ export function detectCutsFromFrames(
       camera: camMove,
       label: shotLabel,
       transition: cutTransitions[idx] || 'Match-on-Action (C1 Velocity Carryover)',
+      recipe: suggestSceneRecipe(camMove, idx, cutIndices.length),
       thumb: frames[midIdx].thumbUrl,
     };
   });

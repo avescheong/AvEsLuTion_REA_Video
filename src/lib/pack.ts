@@ -5,16 +5,27 @@ import {
   HYPERFRAMES_SHADER_MAP,
   HYPERFRAMES_VERSION,
   PaletteColors,
+  PRODUCTION_MODES,
+  ProductionMode,
+  ProductionModeSelection,
   RenderTarget,
+  SCENE_RECIPES,
   ShotItem,
+  SOUND_GRAMMARS,
+  SoundGrammar,
+  SoundGrammarSelection,
   StoryConfig,
   StudioProject,
   StylePresetKey,
 } from '../types/studio';
 import {
   autoClassifyStyle,
+  detectProductionMode,
   getActivePreset,
+  getActiveProductionMode,
+  getActiveSoundGrammar,
   getContrastRatio,
+  suggestSceneRecipe,
   validateShots,
 } from './forensics';
 
@@ -127,8 +138,27 @@ export function computeStoryMetrics(project: StudioProject, story: StoryConfig) 
   };
 }
 
+/**
+ * Synthesizes a reusable 6-part Global Art-Style DNA Prefix seed bound to measured
+ * K-Means++ palette hexes, Key-to-Fill contrast, and the active style archetype.
+ */
+export function buildGlobalStylePrefix(project: StudioProject): string {
+  const preset = getActivePreset(project.stylePreset, project.detectedStyleKey);
+  const mode = getActiveProductionMode(project.productionMode, project.detectedProductionMode);
+  const negatives =
+    mode === 'parallax_25d'
+      ? 'strictly NO glossy 3D plastic, NO photoreal skin, NO text, NO captions, NO watermarks, NO split panels'
+      : 'strictly NO watermarks, NO baked-in subtitles, NO split panels, NO UI overlays';
+  return `${preset.stylePrefixHint}, locked color palette (background ${project.palette.bg}, primary ${project.palette.primary}, accent ${project.palette.accent}), lighting ${project.mood} (Key-to-Fill ${project.contrastRatio}), ${preset.lightingDesc}, ${negatives}.`;
+}
+
 export function buildStyleSpecMd(project: StudioProject): string {
   const preset = getActivePreset(project.stylePreset, project.detectedStyleKey);
+  const prodModeKey = getActiveProductionMode(project.productionMode, project.detectedProductionMode);
+  const prodMode = PRODUCTION_MODES[prodModeKey];
+  const soundKey = getActiveSoundGrammar(project.soundGrammar, project.detectedSoundGrammar);
+  const soundGrammar = SOUND_GRAMMARS[soundKey];
+  const stylePrefix = buildGlobalStylePrefix(project);
   const isHf = project.renderTarget === 'hyperframes';
   const cpm =
     project.duration > 0
@@ -136,17 +166,18 @@ export function buildStyleSpecMd(project: StudioProject): string {
       : '0.0';
 
   const rows = project.shots
-    .map((s) => {
+    .map((s, idx) => {
       const shader = getHyperFramesShader(s.transition);
       const transCol = isHf
         ? `${escapeMdCell(s.transition)} (\`${shader.slug}\`)`
         : escapeMdCell(s.transition);
-      return `| ${escapeMdCell(s.id)} | ${s.start}–${s.end}s | ${escapeMdCell(s.script)} | ${escapeMdCell(s.seen)} | ${escapeMdCell(s.act)} | ${escapeMdCell(s.camera)} | ${transCol} |`;
+      const recipe = s.recipe || suggestSceneRecipe(s.camera, idx, project.shots.length);
+      return `| ${escapeMdCell(s.id)} | ${s.start}–${s.end}s | ${escapeMdCell(s.script)} | ${escapeMdCell(s.seen)} | ${escapeMdCell(s.act)} | ${escapeMdCell(recipe)} | ${escapeMdCell(s.camera)} | ${transCol} |`;
     })
     .join('\n');
 
   const hfContract = isHf
-    ? `\n## 2. HyperFrames v${HYPERFRAMES_VERSION} Offline Engine Lock
+    ? `\n## 3. HyperFrames v${HYPERFRAMES_VERSION} Offline Engine Lock
 - **Composition Root:** \`data-composition-id="rea-scene"\` \`data-start="0"\` \`data-width="${project.width}"\` \`data-height="${project.height}"\` \`data-duration="${project.duration.toFixed(2)}"\` \`data-fps="${project.targetFps}"\` \`data-no-timeline\`
 - **Frame Source API:** Register Three.js renderer via \`window.__hyperframes.registerFrameSource\` (seek-safe, deterministic PRNG; never use \`Math.random()\` or \`Date.now()\`)
 - **Audio Sync:** Use \`data-media-start\` + unique \`id\` on \`<audio>\` / \`<video>\` elements (add \`data-has-audio="true"\` on audio-bearing video clips)
@@ -157,21 +188,228 @@ export function buildStyleSpecMd(project: StudioProject): string {
 
   return `# STYLE_SPEC: ${preset.name} (AvEsLuTion — REA Video)
 - **Reference File:** \`${project.fileName}\`
+- **Production Mode:** ${prodMode.name} (\`${prodMode.key}\`)
+- **Sound Grammar:** ${soundGrammar.name} (\`${soundGrammar.key}\`)
 - **Render Target:** ${isHf ? `HyperFrames v${HYPERFRAMES_VERSION} Offline Project (Apache-2.0)` : 'Standalone Playwright + FFmpeg'}
 - **Format:** ${project.width}x${project.height}, ${project.targetFps} fps, ${project.duration.toFixed(1)}s, ${cpm} cuts/min
-- **Audio & Lighting DNA:** ${project.bpm ? project.bpm + ' BPM' : 'Silent'} | ${project.mood} | Key-to-Fill \`${project.contrastRatio}\` | Edge/Flat \`${project.edgeDensity}/${project.flatRatio}\`
+- **Audio & Lighting DNA:** ${project.bpm ? project.bpm + ' BPM' : 'Zero-Music / Unmetered'} | ${project.mood} | Key-to-Fill \`${project.contrastRatio}\` | Edge/Flat \`${project.edgeDensity}/${project.flatRatio}\`
 
-## 1. Visual & Shader Lock (Three.js r186)
+## 1. Visual DNA & Global Art-Style Prefix Lock
 - **Palette:** BG \`${project.palette.bg}\` | Primary \`${project.palette.primary}\` | Accent \`${project.palette.accent}\` | Text \`${project.palette.text}\`
-- **Materials & Post:** ${preset.shader}
+- **Materials & Staging:** ${preset.shader}
+- **Z-Depth Layering:** ${prodMode.zDepthSpec}
 - **Lighting Rig:** ${preset.lightingDesc}
 - **2D Captions:** ${preset.captions}
+- **\`GLOBAL_STYLE_PREFIX\` Seed (reuse verbatim on every image/asset prompt):**
+  > ${stylePrefix}
+
+## 2. Editing & Sound Grammar Rules
+- **One Sentence = One Picture:** Match ~${cpm} CPM cadence; anchor every concrete noun/number in narration with a literal visual prop (\`PROP_XX\`).
+- **Asset Batch Discipline:** Generate background sets (\`BG_XX\`, strictly empty/zero people) and chroma-key \`#00FF00\` cutouts (\`CHAR_XX\`, \`PROP_XX\`) in strict **batches of 6** to prevent request caps and style drift.
+- **Sound Grammar Rule:** ${soundGrammar.rule}
 ${hfContract}
-## ${isHf ? '3' : '2'}. Shot-by-Shot Direction Table
-| Shot | Time (t) | Script Beat | \`seen\` (3D Props) | \`act\` (Motion) | Camera (\`shot-director\`) | ${isHf ? 'Transition (`@hyperframes/shader-transitions`)' : 'Transition'} |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+## ${isHf ? '4' : '3'}. Shot-by-Shot Direction Table
+| Shot | Time (t) | Script Beat | \`seen\` (Sets / Props / Cast) | \`act\` (Motion) | Scene Recipe | Camera (\`shot-director\`) | ${isHf ? 'Transition (`@hyperframes/shader-transitions`)' : 'Transition'} |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 ${rows}
 `;
+}
+
+/**
+ * Generates GEMINI_AUTONOMOUS_DIRECTOR.md — the 4-phase autonomous state-machine prompt
+ * designed to be dropped alongside the exported ZIP straight into Gemini web chat or Antigravity.
+ */
+export function buildGeminiAutonomousDirectorMd(
+  project: StudioProject,
+  story?: StoryConfig
+): string {
+  const preset = getActivePreset(project.stylePreset, project.detectedStyleKey);
+  const prodModeKey = getActiveProductionMode(project.productionMode, project.detectedProductionMode);
+  const prodMode = PRODUCTION_MODES[prodModeKey];
+  const soundKey = getActiveSoundGrammar(project.soundGrammar, project.detectedSoundGrammar);
+  const soundGrammar = SOUND_GRAMMARS[soundKey];
+  const stylePrefix = buildGlobalStylePrefix(project);
+  const isHf = project.renderTarget === 'hyperframes';
+  const topic = story?.topic?.trim() || '[INSERT YOUR NEW VIDEO TOPIC]';
+  const duration = story?.duration || Math.max(30, Math.round(project.duration));
+  const [aspect, resolution] = (story?.aspect || `${project.width > project.height ? '16:9' : '9:16'}|${project.width}x${project.height}`).split('|');
+  const lang = story?.lang || 'English (EN)';
+  const refCpm = project.duration > 0 ? ((project.shots.length / project.duration) * 60).toFixed(1) : '30.0';
+  const targetShots = Math.max(6, Math.round((Number(refCpm) / 60) * duration));
+  const recipeList = SCENE_RECIPES.map((r, i) => `${i + 1}. ${r}`).join('\n');
+
+  return `# GEMINI AUTONOMOUS DIRECTOR — 4-Phase Style-Locked Video Pipeline
+I have attached my AvEsLuTion — REA Video style pack containing \`spec/STYLE_SPEC.md\`, \`VIDEO.md\`, \`assets/ASSET_MANIFEST_TEMPLATE.json\`, \`refs/sheets/storyboard_contact_sheet.png\`, and \`refs/timeline.json\`.
+
+## MISSION: AUTONOMOUS STYLE-LOCKED STORY, CHARACTER, SCENE & VIDEO PRODUCTION
+You are my autonomous 2.5D/3D Animation Director. Your core law: **"Copy the grammar, never the video."** Replicate the attached reference's **visual style, editing grammar, camera continuity, and sound design 1-of-1** for my new topic below.
+
+### MY NEW VIDEO BRIEF
+- **Topic:** ${topic}
+- **Length & Format:** ${duration}s (~${targetShots} shots @ ${refCpm} CPM) | ${aspect} (${resolution}) @ ${project.targetFps} fps
+- **Production Mode:** ${prodMode.name} (\`${prodMode.key}\`)
+- **Sound Grammar:** ${soundGrammar.name} (\`${soundGrammar.key}\`)
+- **Render Engine:** ${isHf ? `HyperFrames v${HYPERFRAMES_VERSION} Offline (\`index.html\` + \`registerFrameSource\`)` : 'Standalone Three.js + Playwright + FFmpeg'}
+- **Language:** ${lang}
+
+---
+
+### PHASE 1 — DECODE VISUAL DNA & LOCK GLOBAL STYLE PREFIX
+Inspect \`refs/sheets/storyboard_contact_sheet.png\`, \`spec/STYLE_SPEC.md\`, and \`refs/timeline.json\`. Output:
+1. **\`GLOBAL_STYLE_PREFIX\`** (1 dense paragraph reused verbatim on EVERY image/asset prompt, refined from the measured seed below):
+   - Measured Seed: \`${stylePrefix}\`
+   - Lock all 6 parts: (1) Medium & Linework, (2) Character Proportions, (3) Color & Lighting Lock (\`${project.palette.bg}\` / \`${project.palette.primary}\` / \`${project.palette.accent}\`, Key-to-Fill \`${project.contrastRatio}\`), (4) Framing & Lens Grammar, (5) Caption Spec (${preset.captions}), (6) Explicit Negative Constraints.
+2. **\`EDITING_GRAMMAR\`**:
+   - **One sentence = one picture** (~${(duration / targetShots).toFixed(2)}s avg shot).
+   - **Literal visual anchoring**: every concrete noun or number spoken in narration MUST appear on screen as a dedicated prop or scene action.
+   - **Recurrence cadence**: bring the primary subject / antagonist back every 5–10 seconds; give victims/reactions tight close-ups; give crowds a slow sideways sweep.
+   - **Sound Grammar Lock**: ${soundGrammar.rule}
+
+---
+
+### PHASE 2 — GATE 1: CLEAN VO SCRIPT + AUTONOMOUS CAST, SET, PROP & SFX MANIFEST (STOP FOR APPROVAL)
+Before generating images or code, output these 5 deliverables and **STOP for my approval**:
+
+1. **\`VO_SCRIPT_CLEAN.txt\`**: 100% pure spoken narration ONLY — zero timestamps, zero shot numbers, zero \`[SFX]\` tags (cold open hits in second 1; ready for ${isHf ? 'offline Kokoro-82M via `npx hyperframes tts VO_SCRIPT_CLEAN.txt`' : 'ElevenLabs / TTS'}).
+2. **\`CHARACTER_BIBLE.md\` (\`CHAR_01\`…\`CHAR_M\`)**: Lock immutable Face/Body DNA, immutable Outfit DNA (palette hexes), and exact required poses/expressions (\`CHAR_01_NEUTRAL\`, \`CHAR_01_WALK\`, \`CHAR_01_REACTION\`).
+3. **\`SCENE_SETS_PROMPTS.md\` (\`BG_01\`…\`BG_N\`) & \`PROP_ANCHORS.md\` (\`PROP_01\`…\`PROP_K\`)**:
+   - Every unique background set — strictly **empty (ZERO people/characters)** with wide parallax headroom.
+   - Every literal visual-anchor prop mentioned in the VO (nouns, numbers, documents, objects).
+4. **\`SFX_HIT_MAP.md\`**: Map every shot cut and literal prop beat to a crisp local SFX hit (whooshes, paper slaps, doors, impacts) + ducking spec (${soundGrammar.shortName}).
+5. **\`SHOT_DIRECTOR_TABLE\`**: 1 row per sentence linking \`Shot ID | Est. Time | Spoken Line | BG_ID | CHAR_ID + Pose | PROP_ID | Scene Recipe | Camera Move + Bridge | SFX Hit\`.
+
+#### 12 Reusable Scene Recipes (assign 1 per shot)
+${recipeList}
+
+**STOP after Phase 2 and ask: "Approve VO & Manifest (or reply with your voiceover audio/transcript duration) to begin Phase 3 autonomous asset generation?"**
+
+---
+
+### PHASE 3 — AUTONOMOUS ASSET GENERATION (STRICT BATCHES OF 6)
+Once approved, generate assets (or output copy-ready prompts) in strict **batches of 6** with deterministic filenames to prevent request caps and download drops:
+
+- **Empty Background Set Template (\`BG_XX.png\`)**:
+  \`[GLOBAL_STYLE_PREFIX], empty environment scene of [SET DESCRIPTION], [CAMERA ANGLE & LENS], [LIGHTING DIRECTION matching ${project.contrastRatio} Key-to-Fill], wide composition with parallax headroom, atmospheric depth layers, strictly NO people, NO characters, NO text, NO watermarks.\`
+- **Character Cutout Template (\`CHAR_XX_POSE.png\`)**:
+  \`[GLOBAL_STYLE_PREFIX], [IMMUTABLE CHARACTER FACE + OUTFIT DNA], performing [POSE & FACIAL EXPRESSION], [SHOT FRAMING: waist-up / full-body], isolated centered subject on a pure flat solid chroma-key bright green background (#00FF00), crisp clean outer silhouette edges, zero green spill, NO floor shadow, NO props unless specified, NO text, NO watermarks.\`
+- **Literal Prop Cutout Template (\`PROP_XX.png\`)**:
+  \`[GLOBAL_STYLE_PREFIX], single isolated object: [PROP DESCRIPTION], crisp silhouette on pure flat solid chroma-key bright green background (#00FF00), matching scene lighting direction, NO hands, NO text, NO watermarks.\`
+
+---
+
+### PHASE 4 — GATE 2: 2.5D / 3D PARALLAX ASSEMBLY & ZERO-FROZEN-FEEL CAMERA CODE
+Once assets are ready:
+1. Chroma-key \`#00FF00\` cutouts into clean transparent RGBA PNGs (zero green fringe).
+2. Assemble in deterministic Three.js / ${isHf ? `HyperFrames v${HYPERFRAMES_VERSION} (\`data-no-timeline\` + \`window.__hyperframes.registerFrameSource\`)` : 'Playwright HTML (`window.__renderFrame(t)`)'} using **${prodMode.zDepthSpec}**.
+3. **Eliminate the Frozen Feel**: apply subtle breathing scale (\`1 + 0.018 * sin(t * 2.2)\`), weight sway (\`sin(t * 1.4) * 0.03\`), and continuous \`THREE.CatmullRomCurve3(..., 'centripetal')\` camera motion with **C1 momentum carryover** across every cut.
+4. Sync cuts to word-level VO timestamps, mix audio strictly following **${soundGrammar.name}**, overlay style-matched captions, and run QA (\`${isHf ? 'npx hyperframes check && npx hyperframes snapshot && npx hyperframes render --gpu' : '2 fps Playwright contact sheet QA -> FFmpeg MP4'}\`).
+`;
+}
+
+/**
+ * Generates assets/ASSET_MANIFEST_TEMPLATE.json — machine-readable Character Bible,
+ * Empty Sets, Literal Prop Anchors, Z-Depth Layering, Batch-of-6 queue, and SFX Hit Map.
+ */
+export function buildAssetManifestTemplateJson(
+  project: StudioProject,
+  story?: StoryConfig
+): string {
+  const preset = getActivePreset(project.stylePreset, project.detectedStyleKey);
+  const prodModeKey = getActiveProductionMode(project.productionMode, project.detectedProductionMode);
+  const soundKey = getActiveSoundGrammar(project.soundGrammar, project.detectedSoundGrammar);
+
+  const shotLinks = project.shots.map((s, idx) => ({
+    shotId: s.id,
+    start: s.start,
+    end: s.end,
+    spokenBeat: s.script,
+    bgId: `BG_${String((idx % 4) + 1).padStart(2, '0')}`,
+    charId: idx % 2 === 0 ? 'CHAR_01_NEUTRAL' : 'CHAR_02_REACTION',
+    propId: `PROP_${String(idx + 1).padStart(2, '0')}`,
+    sceneRecipe: s.recipe || suggestSceneRecipe(s.camera, idx, project.shots.length),
+    camera: s.camera,
+    transition: s.transition,
+    sfxHit: idx === 0 ? 'sfx_stinger_open.wav' : idx % 2 === 1 ? 'sfx_paper_slap.wav' : 'sfx_whoosh_cut.wav',
+  }));
+
+  return JSON.stringify(
+    {
+      schemaVersion: 1,
+      generator: 'AvEsLuTion — REA Video Studio',
+      referenceFile: project.fileName,
+      topic: story?.topic?.trim() || 'New Story Topic',
+      productionMode: prodModeKey,
+      productionSpec: PRODUCTION_MODES[prodModeKey],
+      soundGrammar: soundKey,
+      soundRule: SOUND_GRAMMARS[soundKey].rule,
+      assetGenerationRules: {
+        batchSize: 6,
+        chromaKeyHex: '#00FF00',
+        zeroPeopleInBackgrounds: true,
+        deterministicFilenames: true,
+      },
+      zDepthLayers: {
+        backgroundSetZ: -6.0,
+        literalPropZ: -2.0,
+        characterCutoutZ: 0.0,
+        foregroundOccluderZ: 1.5,
+      },
+      microMotionDefaults: {
+        breathingAmplitude: 0.018,
+        breathingFreqRad: 2.2,
+        weightSwayRad: 0.03,
+        continuousCameraSpline: 'centripetal',
+      },
+      globalStylePrefixSeed: buildGlobalStylePrefix(project),
+      styleArchetype: preset.name,
+      palette: project.palette,
+      contrastRatio: project.contrastRatio,
+      sceneRecipes: [...SCENE_RECIPES],
+      characterBible: [
+        {
+          id: 'CHAR_01',
+          role: 'Lead / Narrated Subject',
+          immutableFaceBodyDna: 'Lock age, facial features, hair silhouette, and proportions in Phase 2',
+          immutableOutfitDna: `Primary garment ${project.palette.primary}, accent detail ${project.palette.accent}`,
+          poses: ['CHAR_01_NEUTRAL', 'CHAR_01_WALK', 'CHAR_01_SMIRK'],
+          chromaKey: '#00FF00',
+        },
+        {
+          id: 'CHAR_02',
+          role: 'Witness / Reaction Character',
+          immutableFaceBodyDna: 'Lock contrasting silhouette and facial traits in Phase 2',
+          immutableOutfitDna: `Muted vintage clothing harmonized with ${project.palette.bg}`,
+          poses: ['CHAR_02_REACTION', 'CHAR_02_CLOSEUP'],
+          chromaKey: '#00FF00',
+        },
+      ],
+      emptySets: [
+        { id: 'BG_01', description: 'Opening establishing location (empty, zero characters, wide parallax headroom)' },
+        { id: 'BG_02', description: 'Primary dramatic action set (empty, matching Key-to-Fill lighting)' },
+        { id: 'BG_03', description: 'Secondary wide crowd/corridor environment (empty for sideways sweep)' },
+        { id: 'BG_04', description: 'Climactic payoff set (empty, dramatic chiaroscuro depth)' },
+      ],
+      propAnchors: project.shots.map((s, idx) => ({
+        id: `PROP_${String(idx + 1).padStart(2, '0')}`,
+        linkedShot: s.id,
+        literalAnchorCue: s.seen,
+        chromaKey: '#00FF00',
+      })),
+      sfxHitMap: {
+        allowBackgroundMusic: soundKey !== 'zero_music_sfx',
+        roomToneLufs: soundKey === 'zero_music_sfx' ? -34 : -42,
+        sfxDuckUnderVoiceDb: -14,
+        cues: shotLinks.map((l) => ({
+          shotId: l.shotId,
+          timeSec: l.start,
+          sfxFile: l.sfxHit,
+        })),
+      },
+      shotBindings: shotLinks,
+    },
+    null,
+    2
+  );
 }
 
 export function buildVideoMd(project: StudioProject): string {
@@ -220,6 +458,8 @@ ${lines}
  */
 export function buildStarterHtml(project: StudioProject): string {
   const preset = getActivePreset(project.stylePreset, project.detectedStyleKey);
+  const prodModeKey = getActiveProductionMode(project.productionMode, project.detectedProductionMode);
+  const is25D = prodModeKey === 'parallax_25d';
   const isHf = project.renderTarget === 'hyperframes';
   const cleanShots = project.shots.map(({ thumb: _thumb, ...rest }) => ({
     ...rest,
@@ -394,7 +634,76 @@ grid.material.opacity = 0.25;
 grid.material.transparent = true;
 scene.add(grid);
 
-// Hero 3D sculptural assembly (replace with your vendored GLB via window.__hyperframes.assetUrl)
+${
+  is25D
+    ? `// 2.5D Multi-Plane Z-Depth Parallax Stage (BG Z=-6, Props Z=-2, Character Z=0, FG Z=+1.5)
+// Replace placeholder planes with chroma-keyed RGBA textures from assets/sets/ & assets/cutouts/
+const bgPlane = new THREE.Mesh(
+  new THREE.PlaneGeometry(14, 18),
+  new THREE.MeshStandardMaterial({ color: PALETTE.bg, roughness: 0.92, metalness: 0.04 })
+);
+bgPlane.position.set(0, 0.5, -6.0);
+scene.add(bgPlane);
+
+const propAnchor = new THREE.Mesh(
+  new THREE.PlaneGeometry(2.6, 1.8),
+  new THREE.MeshStandardMaterial({ color: PALETTE.accent, roughness: 0.65, metalness: 0.05 })
+);
+propAnchor.position.set(1.4, -0.35, -2.0);
+scene.add(propAnchor);
+
+const charGroup = new THREE.Group();
+const charCutout = new THREE.Mesh(
+  new THREE.PlaneGeometry(2.2, 3.6),
+  new THREE.MeshStandardMaterial({ color: PALETTE.primary, roughness: 0.72, metalness: 0.05 })
+);
+charCutout.position.y = 0.2;
+charGroup.add(charCutout);
+charGroup.position.set(-0.3, -0.1, 0.0);
+scene.add(charGroup);
+
+const fgOccluder = new THREE.Mesh(
+  new THREE.PlaneGeometry(1.5, 5.2),
+  new THREE.MeshStandardMaterial({ color: '#05070c', roughness: 0.95 })
+);
+fgOccluder.position.set(-2.6, -0.4, 1.5);
+scene.add(fgOccluder);
+
+// Continuous Centripetal CatmullRomCurve3 2.5D Parallax Camera (zero frozen feel across cuts)
+const waypoints = (SHOTS.length >= 2 ? SHOTS : [{ camera: 'Dolly-In' }, { camera: 'Truck Right' }]).map((s, i) => {
+  const dir = i % 2 === 0 ? -0.9 : 0.9;
+  const z = s.camera.includes('Dolly-In') || s.camera.includes('Crash') ? 4.4 : s.camera.includes('Dolly-Out') ? 6.8 : 5.6;
+  const x = s.camera.includes('Truck') ? dir * 1.35 : dir * 0.55;
+  return new THREE.Vector3(x, 0.35 + (i % 3) * 0.14, z);
+});
+const camCurve = new THREE.CatmullRomCurve3(waypoints, false, 'centripetal');
+camCurve.arcLengthDivisions = 1000;
+
+window.__ready = true;
+window.__renderFrame = (t) => {
+  const clamped = Math.max(0, Math.min(META.duration, t));
+  const u = META.duration > 0 ? clamped / META.duration : 0;
+  const shot = SHOTS.find((s) => clamped >= s.start && clamped < s.end) || SHOTS[SHOTS.length - 1] || { id: 'S01', script: '', camera: 'Dolly-In', start: 0, end: META.duration };
+  const localP = Math.min(1, Math.max(0, (clamped - shot.start) / Math.max(0.01, shot.end - shot.start)));
+
+  const pos = camCurve.getPointAt(Math.min(1, Math.max(0, u)));
+  camera.position.copy(pos);
+  camera.fov = shot.camera.includes('Crash') ? 45 - localP * 10 : 45 - Math.sin(localP * Math.PI) * 3;
+  camera.updateProjectionMatrix();
+  camera.lookAt(pos.x * 0.25, 0.15, -0.5);
+
+  // Zero-frozen-feel micro-life: breathing scale + subtle weight sway
+  const breath = 1 + 0.018 * Math.sin(clamped * 2.2);
+  charGroup.scale.set(1 / Math.sqrt(breath), breath, 1);
+  charGroup.rotation.z = Math.sin(clamped * 1.4) * 0.03;
+  propAnchor.position.y = -0.35 + Math.sin(clamped * 3.1) * 0.06;
+
+  renderer.render(scene, camera);
+  captionEl.textContent = shot.script || '';
+  readoutEl.textContent = \`\${clamped.toFixed(2)}s / \${META.duration}s • \${shot.id} • 2.5D Parallax • \${shot.camera.split('(')[0].trim()}\`;
+  scrubberEl.value = String(Math.round(u * 1000));
+};`
+    : `// Hero 3D sculptural assembly (replace with your vendored GLB via window.__hyperframes.assetUrl)
 const heroGroup = new THREE.Group();
 const coreMesh = new THREE.Mesh(
   new THREE.BoxGeometry(1.5, 1.5, 1.5),
@@ -443,7 +752,8 @@ window.__renderFrame = (t) => {
   captionEl.textContent = shot.script || '';
   readoutEl.textContent = \`\${clamped.toFixed(2)}s / \${META.duration}s • \${shot.id} • \${shot.camera.split('(')[0].trim()}\`;
   scrubberEl.value = String(Math.round(u * 1000));
-};
+};`
+}
 ${hfBridgeCode}
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / Math.max(1, window.innerHeight);
@@ -597,7 +907,13 @@ echo "Rendered out/final_video.mp4 (\${WIDTH}x\${HEIGHT} @ \${FPS}fps)"
 
 export function buildNewStoryPrompt(project: StudioProject, story: StoryConfig): string {
   const preset = getActivePreset(project.stylePreset, project.detectedStyleKey);
+  const prodModeKey = getActiveProductionMode(project.productionMode, project.detectedProductionMode);
+  const prodMode = PRODUCTION_MODES[prodModeKey];
+  const soundKey = getActiveSoundGrammar(project.soundGrammar, project.detectedSoundGrammar);
+  const soundGrammar = SOUND_GRAMMARS[soundKey];
+  const stylePrefix = buildGlobalStylePrefix(project);
   const isHf = project.renderTarget === 'hyperframes';
+  const is25D = prodModeKey === 'parallax_25d' || prodModeKey === 'hybrid_3d_2d';
   const metrics = computeStoryMetrics(project, story);
   const topic = story.topic.trim() || 'Untitled 3D Story';
   const hook = story.hook.trim();
@@ -628,24 +944,48 @@ export function buildNewStoryPrompt(project: StudioProject, story: StoryConfig):
     ? ` (ready for offline Kokoro-82M TTS via \`npx hyperframes tts VO_SCRIPT_CLEAN.txt && npx hyperframes transcribe\`)`
     : ` (ready to paste directly into ElevenLabs / TTS)`;
 
+  const assetManifestGateLines = is25D
+    ? `
+3. Output **\`CHARACTER_BIBLE.md\` (\`CHAR_01\`…\`CHAR_M\`)**: Lock immutable Face/Body DNA, Outfit DNA, and poses for \`#00FF00\` chroma-key cutouts.
+4. Output **\`SCENE_SETS_PROMPTS.md\` (\`BG_01\`…\`BG_N\`)** (strictly empty sets, ZERO characters, wide parallax headroom) + **\`PROP_ANCHORS.md\` (\`PROP_01\`…\`PROP_K\`)** (literal visual cutouts for every concrete noun/number spoken in the VO) + **\`SFX_HIT_MAP.md\`**.`
+    : '';
+
   const voGateSection =
     story.voGate === 'vo_only'
-      ? `## MANDATORY GATE 1 — CLEAN VOICEOVER SCRIPT FIRST (DO NOT WRITE 3D CODE YET)
+      ? `## MANDATORY GATE 1 — CLEAN VOICEOVER SCRIPT & ASSET MANIFEST FIRST (DO NOT WRITE CODE YET)
 1. Output **\`VO_SCRIPT_CLEAN.txt\`**: 100% pure spoken narration ONLY (~${metrics.targetWords || 130} words for ${story.duration}s, ${story.lang}). Strictly NO timestamps, NO shot numbers, NO [SFX] tags, NO stage directions${gate1TtsHint}.
-2. Output **\`VO_TIMED_BEAT_SHEET.md\`**: Map each spoken line to exact estimated timestamps, \`seen\` 3D props, \`act\` motion, \`shot-director\` camera move, and connecting camera bridge.
-3. **STOP HERE** and wait for my approval (and optional local audio timing) before generating any 3D code.`
+2. Output **\`VO_TIMED_BEAT_SHEET.md\`**: Map each spoken sentence (1 sentence = 1 shot) to exact estimated timestamps, \`BG_ID\` / \`CHAR_ID\` / \`PROP_ID\` or \`seen\` props, Scene Recipe, \`act\` motion, \`shot-director\` camera move, and connecting bridge.${assetManifestGateLines}
+3. **STOP HERE** and wait for my approval before generating assets or scene code.`
       : story.voGate === 'video_from_vo'
-      ? `## GATE 2 — BUILD 3D VIDEO LOCKED TO APPROVED VOICEOVER
-Use the approved clean VO script (or attached \`vo_master.wav\` + \`transcript.json\` word timestamps) in the Notes below as the master clock. Sync every shot cut, caption pop, and camera bridge to exact spoken beat timestamps.`
-      : `## MANDATORY 2-GATE WORKFLOW (CLEAN VO SCRIPT FIRST, THEN 3D VIDEO)
-### GATE 1 — GENERATE CLEAN VO SCRIPT & STOP FOR APPROVAL
-Before writing ANY 3D code:
+      ? `## GATE 2 — BUILD SCENE LOCKED TO APPROVED VOICEOVER
+Use the approved clean VO script (or attached \`vo_master.wav\` + \`transcript.json\` word timestamps) in the Notes below as the master clock. Sync every shot cut, caption pop, SFX hit, and camera bridge to exact spoken beat timestamps.`
+      : `## MANDATORY 2-GATE WORKFLOW (CLEAN VO & MANIFEST FIRST, THEN ASSETS & VIDEO)
+### GATE 1 — GENERATE CLEAN VO SCRIPT & AUTONOMOUS MANIFEST, THEN STOP FOR APPROVAL
+Before generating images or scene code:
 1. Write **\`VO_SCRIPT_CLEAN.txt\`**: 100% clean spoken narration ONLY (~${metrics.targetWords || 130} words for ${story.duration}s in ${story.lang}). Zero timestamps, zero scene labels, zero bracketed [SFX] or camera cues${gate1TtsHint}.
-2. Write **\`VO_TIMED_BEAT_SHEET.md\`**: Table linking each spoken sentence to its timestamp window, 3D scene (\`seen\`), motion (\`act\`), camera move, and connecting camera bridge.
+2. Write **\`VO_TIMED_BEAT_SHEET.md\`**: Table linking each spoken sentence (1 sentence = 1 picture) to its timestamp window, scene assets (\`seen\`), Scene Recipe, motion (\`act\`), camera move, connecting bridge, and SFX hit.${assetManifestGateLines}
 3. **STOP AND ASK FOR MY APPROVAL** (so I can confirm the script or run offline Kokoro-82M TTS + Parakeet/whisper.cpp transcription).
 
-### GATE 2 — BUILD 3D VIDEO (ONLY AFTER I APPROVE GATE 1)
-Once I reply "Approved" (or attach the VO audio/transcript), lock all shot timings to the approved VO and execute the 3D-code build below.`;
+### GATE 2 — AUTONOMOUS ASSET GENERATION (BATCHES OF 6) & VIDEO BUILD (ONLY AFTER GATE 1 APPROVAL)
+Once I reply "Approved" (or attach the VO audio/transcript), lock all shot timings to the approved VO and execute the production pipeline below.`;
+
+  const productionBlock = is25D
+    ? `## 3. AUTONOMOUS 2.5D PARALLAX & ASSET GENERATION PROTOCOL (COPY THE GRAMMAR, NEVER THE VIDEO)
+- **Production Mode:** ${prodMode.name} (\`${prodMode.zDepthSpec}\`)
+- **\`GLOBAL_STYLE_PREFIX\` (reuse verbatim on EVERY generated image):**
+  > ${stylePrefix}
+- **Batch-of-6 Generation Discipline:** Generate Empty Background Sets (\`BG_XX.png\` — strictly ZERO people/text), Chroma-Key \`#00FF00\` Character Cutouts (\`CHAR_XX_POSE.png\`), and Chroma-Key \`#00FF00\` Literal Prop Cutouts (\`PROP_XX.png\`) in strict **batches of 6** (see \`GEMINI_AUTONOMOUS_DIRECTOR.md\` & \`assets/ASSET_MANIFEST_TEMPLATE.json\`).
+- **Zero-Frozen-Feel Micro-Life:** Never let cutouts sit static; drive breathing scale (\`1 + 0.018 * sin(t * 2.2)\`), subtle weight sway (\`sin(t * 1.4) * 0.03\`), and continuous Z-depth camera parallax across every cut.
+- **12 Reusable Scene Recipes:** ${SCENE_RECIPES.slice(0, 6).join(', ')}, ${SCENE_RECIPES.slice(6).join(', ')}.`
+    : `## 3. SMOOTH SCENE TRANSITION & CAMERA CONTINUITY LAWS (NO RAGGED TELEPORT CUTS)
+- **Production Mode:** ${prodMode.name}
+- **Active Continuity Mode:** ${cont.name}
+- **Mandatory Connecting Camera Rule:** ${cont.rule}
+- **Three.js Continuity Checklist:**
+  1. Use \`THREE.CatmullRomCurve3(waypoints, false, 'centripetal')\` + \`getPointAt(u)\` for smooth multi-shot camera & \`lookAt\` splines.
+  2. Enforce **C1 velocity handoff** across shot cuts (exit motion vector of Shot N continues into Shot N+1).
+  3. Anchor \`lookAt\` eye-trace on the same screen-space zone across transitions and obey the 180-degree spatial axis rule.
+  4. Apply smooth \`MathUtils.smootherstep\` FOV ramps + \`camera.updateProjectionMatrix()\` and 180°/360° sub-frame shutter blur on whip-pans/portals.`;
 
   const hfExecutionBlock = isHf
     ? `- **Render Target:** HyperFrames v${HYPERFRAMES_VERSION} Offline Project (Apache-2.0, zero cloud credits)
@@ -660,20 +1000,22 @@ Once I reply "Approved" (or attach the VO audio/transcript), lock all shot timin
 - **Deterministic Contract:** Render purely from timestamp \`t\` via \`window.__renderFrame(t)\`.`;
 
   const packContentsDesc = isHf
-    ? '`index.html` (HyperFrames v' + HYPERFRAMES_VERSION + ' composition), `package.json`, `scripts/setup_offline.sh`, `scripts/render_and_mux.sh`, `spec/STYLE_SPEC.md`, `VIDEO.md`, `refs/sheets/storyboard_contact_sheet.png`, and `refs/timeline.json`'
-    : '`spec/STYLE_SPEC.md`, `VIDEO.md`, `refs/sheets/storyboard_contact_sheet.png`, `refs/timeline.json`, and `src/rea_3d_starter.html`';
+    ? '`index.html` (HyperFrames v' + HYPERFRAMES_VERSION + ' composition), `GEMINI_AUTONOMOUS_DIRECTOR.md`, `assets/ASSET_MANIFEST_TEMPLATE.json`, `package.json`, `scripts/setup_offline.sh`, `scripts/render_and_mux.sh`, `spec/STYLE_SPEC.md`, `VIDEO.md`, `refs/sheets/storyboard_contact_sheet.png`, and `refs/timeline.json`'
+    : '`GEMINI_AUTONOMOUS_DIRECTOR.md`, `assets/ASSET_MANIFEST_TEMPLATE.json`, `spec/STYLE_SPEC.md`, `VIDEO.md`, `refs/sheets/storyboard_contact_sheet.png`, `refs/timeline.json`, and `src/rea_3d_starter.html`';
 
   return `I have attached my AvEsLuTion REA Video style pack (\`rea_style_pack.zip\`, containing ${packContentsDesc}).
 
 ## OBJECTIVE: NEW STORY IN 1-OF-1 LOCKED REFERENCE STYLE
-Create a **brand-new video** on the topic below while keeping the visual look, lighting, pacing, camera language, and smooth editing rhythm **1-of-1 identical** to \`${project.fileName}\`. Replace 100% of the reference story — keep 100% of the visual DNA.
+Create a **brand-new video** on the topic below while keeping the visual look, lighting, pacing, camera language, and sound grammar **1-of-1 identical** to \`${project.fileName}\`. Replace 100% of the reference story — keep 100% of the visual & editing DNA.
 
 ${voGateSection}
 
 ## 1. NEW STORY BRIEF
 - **Topic / Title:** ${topic}
+- **Production Mode:** ${prodMode.name}
 - **Target Duration:** ${story.duration}s (${metrics.targetShots} shots @ ~${metrics.secPerShot}s/shot, matching ref ${metrics.refCpm} CPM)
 - **Clean VO Budget:** ${metrics.targetWords ? `~${metrics.targetWords} spoken words (${metrics.audioPlan})` : metrics.audioPlan}
+- **Sound Grammar Lock:** ${soundGrammar.name} — ${soundGrammar.rule}
 - **Format:** ${metrics.aspect} (${metrics.resolution}) @ ${project.targetFps} fps
 - **Language & Captions:** ${story.lang}
 - **Tone & Pacing:** ${story.tone}
@@ -686,18 +1028,12 @@ ${notes ? `- **Approved VO / Story Beats / Facts:** ${notes}\n` : ''}
 - **Camera Vocabulary (\`shot-director\`):** ${camSet}
 - **Connecting Bridges:** ${transSet}${isHf ? ` (HyperFrames WebGL shaders: \`${shaderSet || 'cinematic-zoom, whip-pan'}\`)` : ''}
 - **2D Captions:** ${preset.captions}
-- **Audio BPM:** ${project.bpm ? project.bpm + ' BPM' : 'Custom'}
+- **Audio BPM:** ${project.bpm ? project.bpm + ' BPM' : 'Zero-Music / Dry VO'}
 
-## 3. SMOOTH SCENE TRANSITION & CAMERA CONTINUITY LAWS (NO RAGGED TELEPORT CUTS)
-- **Active Continuity Mode:** ${cont.name}
-- **Mandatory Connecting Camera Rule:** ${cont.rule}
-- **Three.js Continuity Checklist:**
-  1. Use \`THREE.CatmullRomCurve3(waypoints, false, 'centripetal')\` + \`getPointAt(u)\` for smooth multi-shot camera & \`lookAt\` splines.
-  2. Enforce **C1 velocity handoff** across shot cuts (exit motion vector of Shot N continues into Shot N+1).
-  3. Anchor \`lookAt\` eye-trace on the same screen-space zone across transitions and obey the 180-degree spatial axis rule.
-  4. Apply smooth \`MathUtils.smootherstep\` FOV ramps + \`camera.updateProjectionMatrix()\` and 180°/360° sub-frame shutter blur on whip-pans/portals.
+${productionBlock}
 
 ## 4. TECHNICAL EXECUTION RULES (GATE 2)
+- **Scene Continuity:** ${cont.name}
 - **3D Engine & Assets:** ${story.engine}
 ${hfExecutionBlock}
 - **Workflow:** ${modeStep}
@@ -705,12 +1041,23 @@ ${hfExecutionBlock}
 }
 
 export function getExportFiles(
-  project: StudioProject
+  project: StudioProject,
+  story?: StoryConfig
 ): Record<ExportFileKey, { name: string; content: string; mime: string }> {
   const isHf = project.renderTarget === 'hyperframes';
   return {
     styleSpec: { name: 'STYLE_SPEC.md', content: buildStyleSpecMd(project), mime: 'text/markdown' },
     videoMd: { name: 'VIDEO.md', content: buildVideoMd(project), mime: 'text/markdown' },
+    geminiDirector: {
+      name: 'GEMINI_AUTONOMOUS_DIRECTOR.md',
+      content: buildGeminiAutonomousDirectorMd(project, story),
+      mime: 'text/markdown',
+    },
+    assetManifest: {
+      name: 'ASSET_MANIFEST_TEMPLATE.json',
+      content: buildAssetManifestTemplateJson(project, story),
+      mime: 'application/json',
+    },
     starterHtml: {
       name: isHf ? 'index.html' : 'rea_3d_starter.html',
       content: buildStarterHtml(project),
@@ -830,12 +1177,14 @@ export function buildPackZipEntries(
   story: StoryConfig,
   contactSheetPngBytes: Uint8Array
 ): ZipEntryInput[] {
-  const files = getExportFiles(project);
+  const files = getExportFiles(project, story);
   const isHf = project.renderTarget === 'hyperframes';
 
   const baseEntries: ZipEntryInput[] = [
     { name: 'spec/STYLE_SPEC.md', data: files.styleSpec.content },
     { name: 'VIDEO.md', data: files.videoMd.content },
+    { name: 'GEMINI_AUTONOMOUS_DIRECTOR.md', data: files.geminiDirector.content },
+    { name: 'assets/ASSET_MANIFEST_TEMPLATE.json', data: files.assetManifest.content },
     { name: 'refs/sheets/storyboard_contact_sheet.png', data: contactSheetPngBytes },
     { name: 'refs/timeline.json', data: buildTimelineManifestJson(project, story) },
     {
@@ -902,6 +1251,10 @@ export interface ParsedZipPack {
   edgeDensity: number;
   flatRatio: number;
   detectedStyleKey: StylePresetKey;
+  detectedProductionMode: ProductionMode;
+  productionMode: ProductionModeSelection;
+  detectedSoundGrammar: SoundGrammar;
+  soundGrammar: SoundGrammarSelection;
   renderTarget: RenderTarget;
   airGapped: boolean;
   palette: PaletteColors;
@@ -969,15 +1322,27 @@ export async function parseZipArchive(bytes: Uint8Array): Promise<Record<string,
 
 export function buildTimelineManifestJson(project: StudioProject, story: StoryConfig): string {
   const preset = getActivePreset(project.stylePreset, project.detectedStyleKey);
+  const activeProdMode = getActiveProductionMode(
+    project.productionMode,
+    project.detectedProductionMode
+  );
+  const activeSound = getActiveSoundGrammar(project.soundGrammar, project.detectedSoundGrammar);
   return JSON.stringify(
     {
-      schemaVersion: 3,
+      schemaVersion: 4,
       fileName: project.fileName,
       renderTarget: project.renderTarget,
       hyperframesVersion: project.renderTarget === 'hyperframes' ? HYPERFRAMES_VERSION : null,
       airGapped: project.airGapped,
       style: preset.name,
       detectedStyleKey: project.detectedStyleKey,
+      detectedProductionMode: project.detectedProductionMode,
+      productionMode: project.productionMode,
+      activeProductionMode: activeProdMode,
+      detectedSoundGrammar: project.detectedSoundGrammar,
+      soundGrammar: project.soundGrammar,
+      activeSoundGrammar: activeSound,
+      globalStylePrefixSeed: buildGlobalStylePrefix(project),
       width: project.width,
       height: project.height,
       duration: project.duration,
@@ -1016,6 +1381,8 @@ export async function parseStylePackZip(
   const height = Number(parsed.height) || 1920;
   const duration = Number(parsed.duration) || 12;
   const bpm = Number(parsed.bpm) || 0;
+  const edgeDensity = Number(parsed.edgeDensity) || 0.14;
+  const flatRatio = Number(parsed.flatRatio) || 0.4;
   const shots: ShotItem[] = Array.isArray(parsed.shots)
     ? parsed.shots.map((s: Partial<ShotItem>, i: number) => ({
         id: s.id || 'S' + String(i + 1).padStart(2, '0'),
@@ -1027,14 +1394,37 @@ export async function parseStylePackZip(
         camera: s.camera || 'Static Lock (FOV 45)',
         label: s.label || 'cg_3d',
         transition: s.transition || 'Match-on-Action (C1 Velocity Carryover)',
+        recipe: s.recipe || suggestSceneRecipe(s.camera || 'Static Lock (FOV 45)', i, parsed.shots.length),
         thumb: s.thumb || '',
       }))
     : [];
 
-  const validStyleKeys: StylePresetKey[] = ['rick', 'vox', 'pixel', 'roblox', 'zack', 'fern'];
+  const validStyleKeys: StylePresetKey[] = ['zelva', 'rick', 'vox', 'pixel', 'roblox', 'zack', 'fern'];
   const detectedStyleKey: StylePresetKey = validStyleKeys.includes(parsed.detectedStyleKey)
     ? parsed.detectedStyleKey
-    : autoClassifyStyle(width, height, duration, shots.length, 95, bpm);
+    : autoClassifyStyle(width, height, duration, shots.length, 95, bpm, edgeDensity, flatRatio);
+
+  const validProdModes: ProductionMode[] = ['pure_3d', 'parallax_25d', 'hybrid_3d_2d'];
+  const detectedProductionMode: ProductionMode = validProdModes.includes(
+    parsed.detectedProductionMode
+  )
+    ? parsed.detectedProductionMode
+    : detectProductionMode(edgeDensity, flatRatio, detectedStyleKey);
+  const productionMode: ProductionModeSelection =
+    parsed.productionMode === 'auto' || validProdModes.includes(parsed.productionMode)
+      ? parsed.productionMode
+      : 'auto';
+
+  const validSounds: SoundGrammar[] = ['zero_music_sfx', 'beat_synced_bgm', 'ambient_doc'];
+  const detectedSoundGrammar: SoundGrammar = validSounds.includes(parsed.detectedSoundGrammar)
+    ? parsed.detectedSoundGrammar
+    : bpm === 0
+    ? 'zero_music_sfx'
+    : 'beat_synced_bgm';
+  const soundGrammar: SoundGrammarSelection =
+    parsed.soundGrammar === 'auto' || validSounds.includes(parsed.soundGrammar)
+      ? parsed.soundGrammar
+      : 'auto';
 
   const renderTarget: RenderTarget =
     parsed.renderTarget === 'standalone' ? 'standalone' : 'hyperframes';
@@ -1048,9 +1438,13 @@ export async function parseStylePackZip(
     bpm,
     mood: parsed.mood || 'High-Contrast Studio',
     contrastRatio: parsed.contrastRatio || '4.2:1',
-    edgeDensity: Number(parsed.edgeDensity) || 0.14,
-    flatRatio: Number(parsed.flatRatio) || 0.4,
+    edgeDensity,
+    flatRatio,
     detectedStyleKey,
+    detectedProductionMode,
+    productionMode,
+    detectedSoundGrammar,
+    soundGrammar,
     renderTarget,
     airGapped: typeof parsed.airGapped === 'boolean' ? parsed.airGapped : true,
     palette: {

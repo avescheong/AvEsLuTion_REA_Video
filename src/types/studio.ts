@@ -1,11 +1,17 @@
-export type StylePresetKey = 'rick' | 'vox' | 'pixel' | 'roblox' | 'zack' | 'fern';
+export type StylePresetKey = 'zelva' | 'rick' | 'vox' | 'pixel' | 'roblox' | 'zack' | 'fern';
 export type StylePresetSelection = 'auto' | StylePresetKey;
+export type ProductionMode = 'pure_3d' | 'parallax_25d' | 'hybrid_3d_2d';
+export type ProductionModeSelection = 'auto' | ProductionMode;
+export type SoundGrammar = 'zero_music_sfx' | 'beat_synced_bgm' | 'ambient_doc';
+export type SoundGrammarSelection = 'auto' | SoundGrammar;
 export type ContinuityModeKey = 'spline_momentum' | 'whip_portal' | 'orbital_eyetrace';
 export type StepId = 'analyze' | 'pack' | 'story';
 export type RenderTarget = 'hyperframes' | 'standalone';
 export type ExportFileKey =
   | 'styleSpec'
   | 'videoMd'
+  | 'geminiDirector'
+  | 'assetManifest'
   | 'starterHtml'
   | 'pipelineSh'
   | 'hyperframesPkg'
@@ -14,6 +20,75 @@ export type PackSubtabId = 'files' | 'sheet' | 'shots';
 
 export const HYPERFRAMES_VERSION = '0.10.4';
 export const HYPERFRAMES_MIN_NODE = '22.19.0';
+
+export const PRODUCTION_MODES: Record<
+  ProductionMode,
+  { key: ProductionMode; name: string; shortName: string; summary: string; zDepthSpec: string }
+> = {
+  parallax_25d: {
+    key: 'parallax_25d',
+    name: '2.5D Parallax Cutouts (Zelva / Retro Ink)',
+    shortName: '2.5D Parallax Cutouts',
+    summary:
+      'Generate locked-style empty sets + #00FF00 green-screen characters & literal props in batches of 6, layered across 3D Z-depth planes with breathing micro-motion.',
+    zDepthSpec: 'BG (Z=-6) · Props (Z=-2) · Characters (Z=0, breathing + sway) · Foreground Occluder (Z=+1.5)',
+  },
+  pure_3d: {
+    key: 'pure_3d',
+    name: 'Pure 3D Code + Local CC0 (Zack D. / Roblox / Fern)',
+    shortName: 'Pure 3D Code',
+    summary:
+      'Deterministic Three.js PBR scenes with Poly Haven HDRIs, Quaternius/Kenney CC0 assets, and C1 spline camera handoffs.',
+    zDepthSpec: 'Full 3D World Space (PBR Meshes + Studio Lighting + Centripetal Camera Splines)',
+  },
+  hybrid_3d_2d: {
+    key: 'hybrid_3d_2d',
+    name: 'Hybrid 3D World + 2D Cutout Characters (Rick Clips)',
+    shortName: 'Hybrid 3D + 2D',
+    summary:
+      'Low-poly 3D Three.js environments paired with crisp chroma-keyed 2D character billboards and literal prop cutouts.',
+    zDepthSpec: '3D Room/World Geometry + Z-Locked 2D Character Billboards & Prop Anchors',
+  },
+};
+
+export const SOUND_GRAMMARS: Record<
+  SoundGrammar,
+  { key: SoundGrammar; name: string; shortName: string; rule: string }
+> = {
+  zero_music_sfx: {
+    key: 'zero_music_sfx',
+    name: 'Zero-Music (Dry VO + Room-Tone + Ducked SFX)',
+    shortName: 'Zero-Music + SFX',
+    rule: 'STRICTLY ZERO BACKGROUND MUSIC. Use dry narration + subtle low room-tone bed (-34 LUFS) + 15–20 crisp local SFX hits (whooshes, paper slaps, doors, stings) ducked -14 dB under voice.',
+  },
+  beat_synced_bgm: {
+    key: 'beat_synced_bgm',
+    name: 'Beat-Synced BGM + VO + Punch SFX',
+    shortName: 'Beat-Synced BGM',
+    rule: 'Sync shot cuts and kinetic transitions to measured BPM grid with music ducked -16 dB under VO and transient riser/impact SFX.',
+  },
+  ambient_doc: {
+    key: 'ambient_doc',
+    name: 'Minimal Ambient Bed + Documentary VO',
+    shortName: 'Ambient Doc Bed',
+    rule: 'Hold a sparse, low-mid ambient drone bed (-24 dB under VO) with subtle spatial foley accents on major chapter reveals.',
+  },
+};
+
+export const SCENE_RECIPES = [
+  'Villain Walking at Camera',
+  'Crowd Sideways Sweep',
+  'Evidence Slam on Table',
+  'Victim Tight Close-Up',
+  'Looming Silhouette',
+  'Split-Screen Confrontation',
+  'Parallax Street Dolly',
+  'Dramatic Desk Reveal',
+  'Over-Shoulder Eavesdrop',
+  'Newspaper / Headline Pop',
+  'Flashback Vignette Push',
+  'Final Punch-In Payoff',
+] as const;
 
 export const HYPERFRAMES_SHADER_MAP: Record<string, { slug: string; label: string }> = {
   'Match-on-Action (C1 Velocity Carryover)': { slug: 'cinematic-zoom', label: 'Cinematic Zoom' },
@@ -43,6 +118,7 @@ export interface ShotItem {
   camera: string;
   label: string;
   transition: string;
+  recipe?: string;
   thumb: string;
 }
 
@@ -103,6 +179,10 @@ export interface StudioProject {
   flatRatio: number;
   detectedStyleKey: StylePresetKey;
   stylePreset: StylePresetSelection;
+  detectedProductionMode: ProductionMode;
+  productionMode: ProductionModeSelection;
+  detectedSoundGrammar: SoundGrammar;
+  soundGrammar: SoundGrammarSelection;
   renderTarget: RenderTarget;
   airGapped: boolean;
   palette: PaletteColors;
@@ -118,6 +198,8 @@ export interface StylePresetInfo {
   shader: string;
   captions: string;
   lightingDesc: string;
+  defaultProductionMode: ProductionMode;
+  stylePrefixHint: string;
 }
 
 export const CAMERA_MOVES = [
@@ -136,6 +218,7 @@ export const CAMERA_MOVES = [
 ] as const;
 
 export const SHOT_LABELS = [
+  'parallax_25d',
   'cg_3d',
   'code_render',
   'still_motion',
@@ -178,6 +261,17 @@ export const CONTINUITY_MODES: Record<
 };
 
 export const PRESETS: Record<StylePresetKey, StylePresetInfo> = {
+  zelva: {
+    key: 'zelva',
+    name: 'Zelva Studio (2.5D Retro Ink)',
+    shortName: 'Zelva 2.5D Retro',
+    shader: 'Hand-inked editorial caricature cutouts layered at 3D Z-depth planes (BG Z=-6, Props Z=-2, Chars Z=0) with subtle paper grain',
+    captions: 'Heavy Condensed Sans 64px, Bold Yellow #FACC15, 5px Black Stroke, Y=72%, 2–4 word pops',
+    lightingDesc: 'Dramatic chiaroscuro editorial key light + warm parchment shadows + volumetric dust shafts',
+    defaultProductionMode: 'parallax_25d',
+    stylePrefixHint:
+      '1960s hand-inked retro editorial illustration, variable-width black ink outlines, cross-hatched shading, exaggerated caricature proportions (1:3.5 head-to-body), subtle aged paper grain, moody chiaroscuro lighting',
+  },
   rick: {
     key: 'rick',
     name: 'Rick Clips (3D Stickman)',
@@ -185,6 +279,9 @@ export const PRESETS: Record<StylePresetKey, StylePresetInfo> = {
     shader: 'Low-poly 3D PBR room + crisp 2D billboard stickman sprites',
     captions: 'Heavy Sans 68px, Yellow #FACC15 highlight, 5px Black Stroke, Y=70%',
     lightingDesc: 'Warm indoor practical key + soft sky fill',
+    defaultProductionMode: 'hybrid_3d_2d',
+    stylePrefixHint:
+      'Minimalist stylized 3D interior room with bold matte colors and crisp white 2D hand-drawn expressive stickman characters with thick black ink outlines',
   },
   vox: {
     key: 'vox',
@@ -193,6 +290,9 @@ export const PRESETS: Record<StylePresetKey, StylePresetInfo> = {
     shader: 'Paper-grain editorial 3D cards, orthographic map extrusions, subtle vignette',
     captions: 'Editorial Sans 48px, Off-white #F8FAFC on dark translucent bar, Y=82%',
     lightingDesc: 'Clean studio flat-key + soft ambient occlusion',
+    defaultProductionMode: 'parallax_25d',
+    stylePrefixHint:
+      'Editorial halftone collage aesthetic, crisp cutout photography & vintage archival paper texture, bold graphic shapes, clean flat documentary lighting',
   },
   pixel: {
     key: 'pixel',
@@ -201,6 +301,9 @@ export const PRESETS: Record<StylePresetKey, StylePresetInfo> = {
     shader: 'Low-res nearest-neighbor pixelation pass + ordered Bayer dither + beat-pulse lighting',
     captions: 'Pixel/Mono 54px, Cyan #38BDF8 + White, Y=76%',
     lightingDesc: 'High-contrast cyan/cobalt rim + beat-synced key',
+    defaultProductionMode: 'pure_3d',
+    stylePrefixHint:
+      'Low-res retro PS1/voxel 3D render with ordered Bayer dithering, crisp pixel edges, high-contrast cyan and cobalt rim lighting',
   },
   roblox: {
     key: 'roblox',
@@ -209,6 +312,9 @@ export const PRESETS: Record<StylePresetKey, StylePresetInfo> = {
     shader: 'Blocky plastic PBR (roughness 0.35), bright HDRI sky, crisp contact shadows',
     captions: 'Rounded Bold 66px, White #FFFFFF + Pop-in scale 0.1s, Y=72%',
     lightingDesc: 'Bright daylight HDRI + crisp directional sun',
+    defaultProductionMode: 'pure_3d',
+    stylePrefixHint:
+      'Vibrant blocky toy-plastic 3D render (roughness 0.35), bright daylight HDRI sky, crisp directional sunlight and clean contact shadows',
   },
   zack: {
     key: 'zack',
@@ -217,6 +323,9 @@ export const PRESETS: Record<StylePresetKey, StylePresetInfo> = {
     shader: 'Photoreal PBR + Poly Haven studio HDRI + rigged Quaternius anatomy cutaway',
     captions: 'Clean Bold Sans 62px, White/Yellow keywords, Y=75%',
     lightingDesc: 'Three-point studio PBR softboxes + cool rim light',
+    defaultProductionMode: 'pure_3d',
+    stylePrefixHint:
+      'Photorealistic 3D educational cutaway visualization, clean studio PBR softbox lighting, subsurface material detail, crisp depth of field',
   },
   fern: {
     key: 'fern',
@@ -225,10 +334,14 @@ export const PRESETS: Record<StylePresetKey, StylePresetInfo> = {
     shader: 'Moody volumetric key/rim lighting, desaturated architectural PBR, slow dolly reveals',
     captions: 'Minimal Subtitle 44px, Soft Gray/White, Y=85%',
     lightingDesc: 'Low-key volumetric shafts + dramatic 5:1 contrast',
+    defaultProductionMode: 'pure_3d',
+    stylePrefixHint:
+      'Moody desaturated architectural 3D documentary render, low-key volumetric light shafts, dramatic 5:1 contrast, cinematic wide lens',
   },
 };
 
 export const QUICK_TOPICS = [
+  { label: '1970s Heist (2.5D Retro)', topic: 'How One Man Pulled Off the Most Absurd 1970s Bank Heist' },
   { label: 'Deep-Sea Fish Pressure', topic: 'Why Deep-Sea Fish Explode When Brought to the Surface' },
   { label: 'Inside a Black Hole', topic: 'What Actually Happens Inside a Black Hole' },
   { label: 'Why Planes Avoid Tibet', topic: 'Why Planes Never Fly Over Tibet' },
@@ -249,3 +362,4 @@ export const DEFAULT_STORY_CONFIG: StoryConfig = {
   hook: '',
   notes: '',
 };
+

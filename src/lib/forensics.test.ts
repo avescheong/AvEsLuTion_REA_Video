@@ -6,12 +6,15 @@ import {
   classifyCameraFromFlow,
   computeHsvHistAndStats,
   detectCutsFromFrames,
+  detectProductionMode,
+  detectSoundGrammarFromPcm,
   ensureAccessibleTextColor,
   estimateBpmFromPcm,
   getContrastRatio,
   kMeansPalette,
   reorderShots,
   splitShot,
+  suggestSceneRecipe,
   validateShots,
 } from './forensics';
 import { CachedFrameMetric, ShotItem } from '../types/studio';
@@ -62,7 +65,35 @@ test('estimateBpmFromPcm returns 0 on silence and accurate BPM on synthetic 120 
   );
 });
 
-test('detectCutsFromFrames adapts live when cutThreshold changes and suppresses flash strobes', () => {
+test('detectSoundGrammarFromPcm separates dry VO + SFX from continuous beat-synced BGM', () => {
+  const sr = 8000;
+  const dur = 6;
+
+  // Dry VO with crisp speech bursts and quiet room-tone pauses between words
+  const dryVo = new Float32Array(sr * dur);
+  for (let i = 0; i < dryVo.length; i++) {
+    const t = i / sr;
+    const cycle = t % 1.0;
+    if (cycle < 0.55) {
+      dryVo[i] = 0.45 * Math.sin(2 * Math.PI * 240 * t) * Math.sin(Math.PI * (cycle / 0.55));
+    } else {
+      dryVo[i] = 0.002 * Math.sin(2 * Math.PI * 60 * t); // near-silent room tone
+    }
+  }
+  assert.equal(detectSoundGrammarFromPcm(dryVo, sr, 0), 'zero_music_sfx');
+
+  // Continuous 120 BPM musical bed with persistent floor energy
+  const bgm = new Float32Array(sr * dur);
+  for (let i = 0; i < bgm.length; i++) {
+    const t = i / sr;
+    const beatPhase = (t * 2) % 1;
+    const pulse = 0.35 + 0.45 * Math.exp(-beatPhase * 5);
+    bgm[i] = pulse * (0.6 * Math.sin(2 * Math.PI * 110 * t) + 0.4 * Math.sin(2 * Math.PI * 330 * t));
+  }
+  assert.equal(detectSoundGrammarFromPcm(bgm, sr, 120), 'beat_synced_bgm');
+});
+
+test('detectCutsFromFrames adapts live when cutThreshold changes, suppresses flash strobes, and assigns recipes', () => {
   const histA = new Array(64).fill(0);
   histA[0] = 1 / 3;
   histA[32] = 1 / 3;
@@ -90,6 +121,8 @@ test('detectCutsFromFrames adapts live when cutThreshold changes and suppresses 
   assert.equal(res.shots.length, 2, 'Flash strobe at t=1.0 should be suppressed, keeping real cut at t=3.0');
   assert.equal(res.shots[1].start, 3.0);
   assert.equal(res.shots[1].transition, 'Whip-Pan Blur Bridge (360° Shutter)');
+  assert.ok(res.shots[0].recipe && res.shots[0].recipe.length > 0);
+  assert.equal(suggestSceneRecipe('Dolly-In (45->35 easeOut)', 0, 5), 'Villain Walking at Camera');
 });
 
 test('classifyCameraFromFlow distinguishes dolly, truck, tilt, and static', () => {
@@ -119,10 +152,16 @@ test('kMeansPalette extracts distinct hex colors with accessible text', () => {
   assert.ok(getContrastRatio(pal.bg, pal.text) >= 4.5);
 });
 
-test('autoClassifyStyle classifies landscape/portrait styles consistently', () => {
+test('autoClassifyStyle and detectProductionMode route 2.5D Retro Ink, Hybrid, and Pure 3D correctly', () => {
   assert.equal(autoClassifyStyle(1920, 1080, 60, 10, 80, 100), 'fern');
   assert.equal(autoClassifyStyle(1920, 1080, 60, 10, 150, 100), 'vox');
   assert.equal(autoClassifyStyle(1080, 1920, 10, 6, 90, 128), 'pixel');
+  assert.equal(autoClassifyStyle(1080, 1920, 12, 7, 85, 0, 0.24, 0.62), 'zelva');
+
+  assert.equal(detectProductionMode(0.24, 0.62, 'zelva'), 'parallax_25d');
+  assert.equal(detectProductionMode(0.12, 0.35, 'rick'), 'hybrid_3d_2d');
+  assert.equal(detectProductionMode(0.08, 0.22, 'zack'), 'pure_3d');
+  assert.equal(detectProductionMode(0.22, 0.56, 'zack'), 'parallax_25d');
 });
 
 test('shot validation, splitting, and reordering keep contiguous IDs and catch errors', () => {

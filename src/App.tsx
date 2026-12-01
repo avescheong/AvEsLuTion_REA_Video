@@ -11,7 +11,12 @@ import {
   StoryConfig,
   StudioProject,
 } from './types/studio';
-import { buildDemoCachedFrames, buildDemoProject, makeDemoThumb } from './lib/demoData';
+import {
+  buildDemoCachedFrames,
+  buildDemoProject,
+  buildRetro25DDemoProject,
+  makeDemoThumb,
+} from './lib/demoData';
 import {
   clearSavedStudioState,
   loadSavedProject,
@@ -222,12 +227,14 @@ export default function App() {
         isDemo: false,
         bpm: result.bpm,
         audioBins: result.audioBins,
+        detectedSoundGrammar: result.detectedSoundGrammar,
         palette: result.palette,
         contrastRatio: result.contrastRatio,
         mood: result.mood,
         edgeDensity: result.edgeDensity,
         flatRatio: result.flatRatio,
         detectedStyleKey: result.detectedStyleKey,
+        detectedProductionMode: result.detectedProductionMode,
         deltas: result.deltas,
         shots: result.shots,
       }));
@@ -262,8 +269,26 @@ export default function App() {
     setIsPreviewPlaying(false);
     setCachedFrames(buildDemoCachedFrames());
     setProject(buildDemoProject());
-    setStatusMessage('Built-in demo pack loaded. Click Play or scrub the timeline to inspect shots.');
-    showToast('Loaded built-in demo pack');
+    setStatusMessage('Built-in 3D demo pack loaded. Click Play or scrub the timeline to inspect shots.');
+    showToast('Loaded built-in 3D demo pack');
+  }, [videoUrl, showToast]);
+
+  const handleLoadRetroDemo = useCallback(() => {
+    if (videoUrl) URL.revokeObjectURL(videoUrl);
+    setVideoFile(null);
+    setVideoUrl(null);
+    setPreviewTime(0);
+    setIsPreviewPlaying(false);
+    setCachedFrames([]);
+    setProject(buildRetro25DDemoProject());
+    setStory((prev) => ({
+      ...prev,
+      topic: 'How One Man Pulled Off the Most Absurd 1970s Bank Heist',
+    }));
+    setStatusMessage(
+      'Loaded Zelva 2.5D Retro Ink demo (Zero-Music + SFX · Empty Sets + #00FF00 Character Cutouts).'
+    );
+    showToast('Loaded 2.5D Retro Ink demo pack');
   }, [videoUrl, showToast]);
 
   const handleResetWorkspace = useCallback(() => {
@@ -434,12 +459,12 @@ export default function App() {
 
   const handleDownloadSingleFile = useCallback(
     (key: ExportFileKey) => {
-      const files = getExportFiles(project);
+      const files = getExportFiles(project, story);
       const item = files[key];
       downloadBlob(new Blob([item.content], { type: item.mime }), item.name);
       showToast(`Downloaded ${item.name}`);
     },
-    [project, showToast]
+    [project, story, showToast]
   );
 
   const handleDownloadSheetPng = useCallback(async () => {
@@ -476,6 +501,10 @@ export default function App() {
           edgeDensity: parsed.edgeDensity,
           flatRatio: parsed.flatRatio,
           detectedStyleKey: parsed.detectedStyleKey,
+          detectedProductionMode: parsed.detectedProductionMode,
+          productionMode: parsed.productionMode,
+          detectedSoundGrammar: parsed.detectedSoundGrammar,
+          soundGrammar: parsed.soundGrammar,
           renderTarget: parsed.renderTarget,
           airGapped: parsed.airGapped,
           palette: parsed.palette,
@@ -580,6 +609,7 @@ export default function App() {
             onRunForensics={handleRunForensics}
             onCancelScan={handleCancelScan}
             onLoadDemo={handleLoadDemo}
+            onLoadRetroDemo={handleLoadRetroDemo}
             onUpdateProject={(patch) => setProject((p) => ({ ...p, ...patch }))}
             onCutThresholdChange={handleCutThresholdChange}
             onPaletteChange={handlePaletteChange}
@@ -595,6 +625,7 @@ export default function App() {
         {activeStep === 'pack' && (
           <PackStep
             project={project}
+            story={story}
             onUpdateProject={(patch) => setProject((p) => ({ ...p, ...patch }))}
             onDownloadZip={handleDownloadZip}
             onDownloadSingleFile={handleDownloadSingleFile}

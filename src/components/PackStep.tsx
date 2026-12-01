@@ -19,9 +19,15 @@ import {
   ExportFileKey,
   HYPERFRAMES_VERSION,
   PackSubtabId,
+  PRODUCTION_MODES,
+  ProductionMode,
   RenderTarget,
+  SCENE_RECIPES,
   SHOT_LABELS,
   ShotItem,
+  SOUND_GRAMMARS,
+  SoundGrammar,
+  StoryConfig,
   StudioProject,
   TRANSITIONS,
 } from '../types/studio';
@@ -31,10 +37,17 @@ import {
   getHyperFramesShader,
 } from '../lib/pack';
 import { renderContactSheetToCanvas } from '../lib/contactSheet';
-import { ensureAccessibleTextColor, validateShots } from '../lib/forensics';
+import {
+  ensureAccessibleTextColor,
+  getActiveProductionMode,
+  getActiveSoundGrammar,
+  suggestSceneRecipe,
+  validateShots,
+} from '../lib/forensics';
 
 interface PackStepProps {
   project: StudioProject;
+  story: StoryConfig;
   onUpdateProject: (patch: Partial<StudioProject>) => void;
   onDownloadZip: () => void;
   onDownloadSingleFile: (key: ExportFileKey) => void;
@@ -50,6 +63,7 @@ interface PackStepProps {
 
 export function PackStep({
   project,
+  story,
   onUpdateProject,
   onDownloadZip,
   onDownloadSingleFile,
@@ -70,7 +84,12 @@ export function PackStep({
   const contactCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const isHf = project.renderTarget === 'hyperframes';
-  const exportFiles = useMemo(() => getExportFiles(project), [project]);
+  const activeProdMode = getActiveProductionMode(
+    project.productionMode,
+    project.detectedProductionMode
+  );
+  const activeSound = getActiveSoundGrammar(project.soundGrammar, project.detectedSoundGrammar);
+  const exportFiles = useMemo(() => getExportFiles(project, story), [project, story]);
   const validationIssues = useMemo(() => validateShots(project.shots), [project.shots]);
   const preflightChecks = useMemo(
     () => evaluateHyperFramesPreflight(project),
@@ -81,6 +100,8 @@ export function PackStep({
     if (isHf) {
       return [
         { key: 'styleSpec', label: 'STYLE_SPEC.md' },
+        { key: 'geminiDirector', label: 'GEMINI_AUTONOMOUS_DIRECTOR.md' },
+        { key: 'assetManifest', label: 'ASSET_MANIFEST_TEMPLATE.json' },
         { key: 'videoMd', label: 'VIDEO.md' },
         { key: 'starterHtml', label: 'index.html' },
         { key: 'hyperframesPkg', label: 'package.json' },
@@ -90,6 +111,8 @@ export function PackStep({
     }
     return [
       { key: 'styleSpec', label: 'STYLE_SPEC.md' },
+      { key: 'geminiDirector', label: 'GEMINI_AUTONOMOUS_DIRECTOR.md' },
+      { key: 'assetManifest', label: 'ASSET_MANIFEST_TEMPLATE.json' },
       { key: 'videoMd', label: 'VIDEO.md' },
       { key: 'starterHtml', label: 'rea_3d_starter.html' },
       { key: 'pipelineSh', label: 'render_and_mux.sh' },
@@ -152,8 +175,8 @@ export function PackStep({
             </h1>
             <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
               {isHf
-                ? `Exports a 10-file offline HyperFrames v${HYPERFRAMES_VERSION} project (Apache-2.0) — zero cloud credits or Pro paywall.`
-                : 'Exports an 8-file Standalone Playwright + FFmpeg bundle with Three.js starter and async contact sheet.'}
+                ? `Exports a 12-file offline HyperFrames v${HYPERFRAMES_VERSION} + Autonomous Gemini Director bundle (Apache-2.0).`
+                : 'Exports a 10-file Standalone Playwright + FFmpeg + Autonomous Gemini Director bundle.'}
             </p>
           </div>
 
@@ -178,56 +201,108 @@ export function PackStep({
           </div>
         </div>
 
-        {/* Dual Render Target Control Bar */}
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 dark:border-slate-800 dark:bg-[#0c111d]">
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
-              Render Target
-            </span>
-            <div
-              role="group"
-              aria-label="Export render target"
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white p-0.5 dark:border-slate-700 dark:bg-slate-900"
-            >
-              <button
-                type="button"
-                aria-pressed={isHf}
-                onClick={() => setRenderTarget('hyperframes')}
-                className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
-                  isHf
-                    ? 'bg-blue-600 text-white dark:bg-blue-500 dark:text-slate-950'
-                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
-                }`}
+        {/* Dual Render Target + Production Mode & Sound Grammar Control Bar */}
+        <div className="mt-4 space-y-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 dark:border-slate-800 dark:bg-[#0c111d]">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                Render Target
+              </span>
+              <div
+                role="group"
+                aria-label="Export render target"
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white p-0.5 dark:border-slate-700 dark:bg-slate-900"
               >
-                HyperFrames v{HYPERFRAMES_VERSION} Offline
-              </button>
-              <button
-                type="button"
-                aria-pressed={!isHf}
-                onClick={() => setRenderTarget('standalone')}
-                className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
-                  !isHf
-                    ? 'bg-blue-600 text-white dark:bg-blue-500 dark:text-slate-950'
-                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
-                }`}
-              >
-                Standalone Playwright + FFmpeg
-              </button>
+                <button
+                  type="button"
+                  aria-pressed={isHf}
+                  onClick={() => setRenderTarget('hyperframes')}
+                  className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    isHf
+                      ? 'bg-blue-600 text-white dark:bg-blue-500 dark:text-slate-950'
+                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
+                  }`}
+                >
+                  HyperFrames v{HYPERFRAMES_VERSION} Offline
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={!isHf}
+                  onClick={() => setRenderTarget('standalone')}
+                  className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    !isHf
+                      ? 'bg-blue-600 text-white dark:bg-blue-500 dark:text-slate-950'
+                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
+                  }`}
+                >
+                  Standalone Playwright + FFmpeg
+                </button>
+              </div>
             </div>
+
+            {isHf && (
+              <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300">
+                <input
+                  type="checkbox"
+                  checked={project.airGapped}
+                  onChange={(e) => onUpdateProject({ airGapped: e.target.checked })}
+                  className="h-4 w-4 rounded border-slate-300 accent-blue-600"
+                />
+                <ShieldCheck
+                  className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400"
+                  aria-hidden="true"
+                />
+                <span>Air-Gapped Lock (No Telemetry · Vendored Three.js · Network Blocked)</span>
+              </label>
+            )}
           </div>
 
-          {isHf && (
-            <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300">
-              <input
-                type="checkbox"
-                checked={project.airGapped}
-                onChange={(e) => onUpdateProject({ airGapped: e.target.checked })}
-                className="h-4 w-4 rounded border-slate-300 accent-blue-600"
-              />
-              <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-              <span>Air-Gapped Lock (No Telemetry · Vendored Three.js · Network Blocked)</span>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-2.5 dark:border-slate-800">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                Production Mode
+              </span>
+              <div
+                role="group"
+                aria-label="Visual production mode"
+                className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-slate-200 bg-white p-0.5 dark:border-slate-700 dark:bg-slate-900"
+              >
+                {(Object.keys(PRODUCTION_MODES) as ProductionMode[]).map((mk) => (
+                  <button
+                    key={mk}
+                    type="button"
+                    aria-pressed={activeProdMode === mk}
+                    onClick={() => onUpdateProject({ productionMode: mk })}
+                    className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${
+                      activeProdMode === mk
+                        ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-950'
+                        : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
+                    }`}
+                  >
+                    {PRODUCTION_MODES[mk].shortName}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <label className="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-200">
+              <span>Sound Grammar</span>
+              <select
+                aria-label="Pack sound grammar"
+                value={activeSound}
+                onChange={(e) =>
+                  onUpdateProject({ soundGrammar: e.target.value as SoundGrammar })
+                }
+                className="h-8 rounded-lg border border-slate-300 bg-white px-2 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              >
+                {Object.values(SOUND_GRAMMARS).map((sg) => (
+                  <option key={sg.key} value={sg.key}>
+                    {sg.name}
+                  </option>
+                ))}
+              </select>
             </label>
-          )}
+          </div>
         </div>
 
         {/* HyperFrames Preflight & Authoring Compliance Strip */}
@@ -581,11 +656,26 @@ export function PackStep({
                                 aria-label={`${shot.id} label`}
                                 value={shot.label}
                                 onChange={(e) => onUpdateShot(index, { label: e.target.value })}
-                                className="w-20 rounded border border-slate-300 bg-white px-1 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                                className="w-24 rounded border border-slate-300 bg-white px-1 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
                               >
                                 {SHOT_LABELS.map((l) => (
                                   <option key={l} value={l}>
                                     {l}
+                                  </option>
+                                ))}
+                              </select>
+                              <select
+                                aria-label={`${shot.id} scene recipe`}
+                                value={
+                                  shot.recipe ||
+                                  suggestSceneRecipe(shot.camera, index, project.shots.length)
+                                }
+                                onChange={(e) => onUpdateShot(index, { recipe: e.target.value })}
+                                className="mt-1 block w-24 rounded border border-slate-200 bg-slate-50 px-1 py-0.5 text-[10px] text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                              >
+                                {SCENE_RECIPES.map((r) => (
+                                  <option key={r} value={r}>
+                                    {r}
                                   </option>
                                 ))}
                               </select>

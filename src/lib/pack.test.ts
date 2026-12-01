@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { deflateRawSync } from 'node:zlib';
 import {
+  buildAssetManifestTemplateJson,
+  buildGeminiAutonomousDirectorMd,
+  buildGlobalStylePrefix,
   buildHyperFramesPackageJson,
   buildNewStoryPrompt,
   buildOfflineSetupSh,
@@ -20,7 +23,7 @@ import {
   parseStylePackZip,
   parseZipArchive,
 } from './pack';
-import { buildDemoProject } from './demoData';
+import { buildDemoProject, buildRetro25DDemoProject } from './demoData';
 import { DEFAULT_STORY_CONFIG, HYPERFRAMES_VERSION } from '../types/studio';
 
 test('escapeMdCell and escapeHtmlScript sanitize unsafe characters', () => {
@@ -53,6 +56,52 @@ test('buildStarterHtml in HyperFrames mode exports v0.10.4 composition with data
   const standaloneHtml = buildStarterHtml(project);
   assert.ok(!standaloneHtml.includes('data-no-timeline'));
   assert.ok(standaloneHtml.includes('cdn.jsdelivr.net/npm/three'));
+});
+
+test('buildStarterHtml in 2.5D Parallax Cutouts mode builds 4-plane Z-depth stage with breathing micro-life', () => {
+  const project = buildRetro25DDemoProject();
+  const html = buildStarterHtml(project);
+
+  assert.ok(html.includes('bgPlane'), '2.5D stage must include background plane');
+  assert.ok(html.includes('propAnchor'), '2.5D stage must include mid-ground literal prop plane');
+  assert.ok(html.includes('charGroup'), '2.5D stage must include Z=0 character cutout group');
+  assert.ok(html.includes('fgOccluder'), '2.5D stage must include foreground Z=+1.5 parallax occluder');
+  assert.ok(html.includes('-6.0') || html.includes('-6,') || html.includes('bgPlane.position.set(0, 0, -6)'), 'Background plane must sit at Z=-6');
+  assert.ok(html.includes('0.018'), 'Character cutout must include breathing scale micro-life');
+  assert.ok(html.includes('new THREE.CatmullRomCurve3'), '2.5D stage must drive camera continuously with CatmullRomCurve3');
+});
+
+test('buildGlobalStylePrefix, GEMINI_AUTONOMOUS_DIRECTOR.md, and ASSET_MANIFEST_TEMPLATE.json close all 6 workflow gaps', () => {
+  const project = buildRetro25DDemoProject();
+  const story = {
+    ...DEFAULT_STORY_CONFIG,
+    topic: 'How One Man Pulled Off the Most Absurd 1970s Bank Heist',
+  };
+
+  const prefix = buildGlobalStylePrefix(project);
+  assert.ok(prefix.includes(project.palette.bg));
+  assert.ok(prefix.includes(project.palette.accent));
+  assert.ok(prefix.includes(project.contrastRatio));
+
+  const directorMd = buildGeminiAutonomousDirectorMd(project, story);
+  assert.ok(directorMd.includes('GLOBAL_STYLE_PREFIX'));
+  assert.ok(directorMd.includes('#00FF00'));
+  assert.ok(directorMd.includes('batches of 6'));
+  assert.ok(directorMd.includes('STRICTLY ZERO BACKGROUND MUSIC'));
+  assert.ok(directorMd.includes('Final Punch-In Payoff'));
+  assert.ok(directorMd.includes('BG_01'));
+
+  const manifest = JSON.parse(buildAssetManifestTemplateJson(project, story));
+  assert.equal(manifest.productionMode, 'parallax_25d');
+  assert.equal(manifest.soundGrammar, 'zero_music_sfx');
+  assert.equal(manifest.assetGenerationRules.batchSize, 6);
+  assert.equal(manifest.assetGenerationRules.chromaKeyHex, '#00FF00');
+  assert.equal(manifest.zDepthLayers.backgroundSetZ, -6);
+  assert.ok(Array.isArray(manifest.emptySets) && manifest.emptySets.length > 0);
+  assert.ok(Array.isArray(manifest.characterBible) && manifest.characterBible.length > 0);
+  assert.ok(Array.isArray(manifest.propAnchors) && manifest.propAnchors.length > 0);
+  assert.ok(Array.isArray(manifest.sceneRecipes) && manifest.sceneRecipes.length === 12);
+  assert.equal(manifest.sfxHitMap.allowBackgroundMusic, false);
 });
 
 test('HyperFrames package.json, setup_offline.sh, and render_and_mux.sh include v0.10.4 air-gap controls', () => {
@@ -101,7 +150,7 @@ test('buildStyleSpecMd escapes pipe characters and includes HyperFrames shader s
   assert.ok(md.includes('`whip-pan`'));
 });
 
-test('buildNewStoryPrompt calculates VO budget and adapts to HyperFrames vs Standalone target', () => {
+test('buildNewStoryPrompt calculates VO budget and adapts to Production Mode, Sound Grammar, and Render Target', () => {
   const project = buildDemoProject();
   project.renderTarget = 'hyperframes';
   const story = { ...DEFAULT_STORY_CONFIG, duration: 60, voGate: 'two_gate' as const };
@@ -119,22 +168,30 @@ test('buildNewStoryPrompt calculates VO budget and adapts to HyperFrames vs Stan
   const standalonePrompt = buildNewStoryPrompt(project, story);
   assert.ok(standalonePrompt.includes('Standalone Playwright + FFmpeg'));
   assert.ok(!standalonePrompt.includes('npx hyperframes render --gpu'));
+
+  const retro = buildRetro25DDemoProject();
+  const retroPrompt = buildNewStoryPrompt(retro, story);
+  assert.ok(retroPrompt.includes('CHARACTER_BIBLE.md'));
+  assert.ok(retroPrompt.includes('#00FF00'));
+  assert.ok(retroPrompt.includes('batches of 6'));
+  assert.ok(retroPrompt.includes('STRICTLY ZERO BACKGROUND MUSIC'));
 });
 
-test('buildPackZipEntries scaffolds 10 files for HyperFrames and 8 files for Standalone with full round-trip', async () => {
-  const project = buildDemoProject();
+test('buildPackZipEntries scaffolds 12 files for HyperFrames and 10 files for Standalone with full round-trip', async () => {
+  const project = buildRetro25DDemoProject();
   project.renderTarget = 'hyperframes';
   project.airGapped = true;
   project.contrastRatio = '5.2:1';
   project.mood = 'Dramatic Low-Key (5.2:1)';
-  project.detectedStyleKey = 'fern';
 
-  const story = { ...DEFAULT_STORY_CONFIG, topic: 'Round Trip Topic' };
+  const story = { ...DEFAULT_STORY_CONFIG, topic: 'Round Trip 2.5D Heist' };
   const hfEntries = buildPackZipEntries(project, story, new Uint8Array([1, 2, 3]));
-  assert.equal(hfEntries.length, 10);
+  assert.equal(hfEntries.length, 12);
   assert.ok(hfEntries.some((e) => e.name === 'index.html'));
   assert.ok(hfEntries.some((e) => e.name === 'package.json'));
   assert.ok(hfEntries.some((e) => e.name === 'scripts/setup_offline.sh'));
+  assert.ok(hfEntries.some((e) => e.name === 'GEMINI_AUTONOMOUS_DIRECTOR.md'));
+  assert.ok(hfEntries.some((e) => e.name === 'assets/ASSET_MANIFEST_TEMPLATE.json'));
 
   const zipBytes = createZipBytes(hfEntries);
   const parsed = await parseStylePackZip(zipBytes);
@@ -142,13 +199,17 @@ test('buildPackZipEntries scaffolds 10 files for HyperFrames and 8 files for Sta
   assert.equal(parsed.renderTarget, 'hyperframes');
   assert.equal(parsed.airGapped, true);
   assert.equal(parsed.contrastRatio, '5.2:1');
-  assert.equal(parsed.detectedStyleKey, 'fern');
-  assert.equal(parsed.story?.topic, 'Round Trip Topic');
+  assert.equal(parsed.detectedStyleKey, 'zelva');
+  assert.equal(parsed.detectedProductionMode, 'parallax_25d');
+  assert.equal(parsed.detectedSoundGrammar, 'zero_music_sfx');
+  assert.equal(parsed.shots[0].recipe, project.shots[0].recipe);
+  assert.equal(parsed.story?.topic, 'Round Trip 2.5D Heist');
 
   project.renderTarget = 'standalone';
   const standaloneEntries = buildPackZipEntries(project, story, new Uint8Array([1, 2, 3]));
-  assert.equal(standaloneEntries.length, 8);
+  assert.equal(standaloneEntries.length, 10);
   assert.ok(standaloneEntries.some((e) => e.name === 'src/rea_3d_starter.html'));
+  assert.ok(standaloneEntries.some((e) => e.name === 'GEMINI_AUTONOMOUS_DIRECTOR.md'));
 });
 
 test('parseZipArchive handles Deflate (method 8) compressed ZIP archives', async () => {

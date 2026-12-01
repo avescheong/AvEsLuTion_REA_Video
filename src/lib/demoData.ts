@@ -113,6 +113,7 @@ export function buildDemoProject(): StudioProject {
       camera: 'Dolly-In (45->35 easeOut)',
       label: 'cg_3d',
       transition: 'Match-on-Action (C1 Velocity Carryover)',
+      recipe: 'Villain Walking at Camera',
       thumb: makeDemoThumb('S01 HOOK', '#0f172a', '#60a5fa', 0),
     },
     {
@@ -125,6 +126,7 @@ export function buildDemoProject(): StudioProject {
       camera: 'Truck Right (linear)',
       label: 'code_render',
       transition: 'Whip-Pan Blur Bridge (360° Shutter)',
+      recipe: 'Crowd Sideways Sweep',
       thumb: makeDemoThumb('S02 TIMELINE', '#172554', '#3b82f6', 1),
     },
     {
@@ -137,6 +139,7 @@ export function buildDemoProject(): StudioProject {
       camera: 'Orbit / Arc 35deg',
       label: 'cg_3d',
       transition: 'Dolly-Through Portal (FOV Ramp)',
+      recipe: 'Dramatic Desk Reveal',
       thumb: makeDemoThumb('S03 PBR LOOK', '#1e1b4b', '#f59e0b', 2),
     },
     {
@@ -149,6 +152,7 @@ export function buildDemoProject(): StudioProject {
       camera: 'Static Lock (FOV 45)',
       label: 'code_render',
       transition: 'Eye-Trace Focal Anchor',
+      recipe: 'Evidence Slam on Table',
       thumb: makeDemoThumb('S04 CRITIQUE', '#0f172a', '#34d399', 3),
     },
     {
@@ -161,6 +165,7 @@ export function buildDemoProject(): StudioProject {
       camera: 'Crash Zoom (snap)',
       label: 'cg_3d',
       transition: 'Match-on-Action (C1 Velocity Carryover)',
+      recipe: 'Final Punch-In Payoff',
       thumb: makeDemoThumb('S05 PAYOFF', '#1e293b', '#60a5fa', 4),
     },
   ];
@@ -188,6 +193,10 @@ export function buildDemoProject(): StudioProject {
     flatRatio: 0.42,
     detectedStyleKey: 'zack',
     stylePreset: 'auto',
+    detectedProductionMode: 'pure_3d',
+    productionMode: 'auto',
+    detectedSoundGrammar: 'beat_synced_bgm',
+    soundGrammar: 'auto',
     renderTarget: 'hyperframes',
     airGapped: true,
     palette: { bg: '#0f172a', primary: '#2563eb', accent: '#60a5fa', text: '#f8fafc' },
@@ -202,3 +211,120 @@ export function buildDemoProject(): StudioProject {
     shots,
   };
 }
+
+/**
+ * Built-in Zelva-style 2.5D Retro Ink demo pack (Zero-Music + SFX, 1.8s/shot cadence,
+ * empty sets + #00FF00 character cutouts + literal prop anchors).
+ */
+export function buildRetro25DDemoProject(): StudioProject {
+  const shots: ShotItem[] = [
+    {
+      id: 'S01',
+      start: 0.0,
+      end: 1.8,
+      script: 'In 1976, one quiet accountant walked into the vault.',
+      seen: 'BG_01 Empty 1970s bank lobby + CHAR_01_WALK cutout (Z=0)',
+      act: 'Continuous dolly-in + subtle shoulder sway & breathing',
+      camera: 'Dolly-In (45->35 easeOut)',
+      label: 'parallax_25d',
+      transition: 'Match-on-Action (C1 Velocity Carryover)',
+      recipe: 'Villain Walking at Camera',
+      thumb: makeDemoThumb('S01 WALK IN', '#1d1c29', '#facc15', 0),
+    },
+    {
+      id: 'S02',
+      start: 1.8,
+      end: 3.6,
+      script: 'He slammed twenty-one forged deposit slips on the desk.',
+      seen: 'BG_02 Mahogany teller desk + PROP_01 21 paper files cutout',
+      act: 'Prop files slam onto desk + paper slap SFX hit',
+      camera: 'Crash Zoom (snap)',
+      label: 'parallax_25d',
+      transition: 'Whip-Pan Blur Bridge (360° Shutter)',
+      recipe: 'Evidence Slam on Table',
+      thumb: makeDemoThumb('S02 21 FILES', '#261f2c', '#ff9a00', 1),
+    },
+    {
+      id: 'S03',
+      start: 3.6,
+      end: 5.4,
+      script: 'Nobody in the crowded line noticed the forged stamp.',
+      seen: 'BG_03 Crowded bank hall + FG_01 silhouette occluder (Z=+1.5)',
+      act: 'Slow sideways sweep across parallax crowd layers',
+      camera: 'Truck Right (linear)',
+      label: 'parallax_25d',
+      transition: 'Eye-Trace Focal Anchor',
+      recipe: 'Crowd Sideways Sweep',
+      thumb: makeDemoThumb('S03 CROWD', '#1d1c29', '#facc15', 2),
+    },
+    {
+      id: 'S04',
+      start: 5.4,
+      end: 7.2,
+      script: 'Only the junior clerk spotted the wet green ink.',
+      seen: 'BG_02 Empty teller booth + CHAR_02_SHOCKED tight close-up',
+      act: 'Tight push-in + subtle eye widening & breathing',
+      camera: 'Static Lock (FOV 45)',
+      label: 'parallax_25d',
+      transition: 'Dolly-Through Portal (FOV Ramp)',
+      recipe: 'Victim Tight Close-Up',
+      thumb: makeDemoThumb('S04 CLERK', '#1b202e', '#f59e0b', 3),
+    },
+    {
+      id: 'S05',
+      start: 7.2,
+      end: 9.0,
+      script: 'By midnight, the vault door stood wide open.',
+      seen: 'BG_04 Empty steel vault corridor + CHAR_01_SMIRK silhouette',
+      act: 'Heavy vault door clank SFX + final slow push-in',
+      camera: 'Dolly-In (45->35 easeOut)',
+      label: 'parallax_25d',
+      transition: 'Match-on-Action (C1 Velocity Carryover)',
+      recipe: 'Final Punch-In Payoff',
+      thumb: makeDemoThumb('S05 VAULT', '#1d1c29', '#ff9a00', 4),
+    },
+  ];
+
+  const bhattSeries = [
+    0.05, 0.08, 0.07, 0.46, 0.09, 0.08, 0.43, 0.09,
+    0.07, 0.49, 0.1, 0.08, 0.42, 0.08, 0.09, 0.06,
+    0.07, 0.05,
+  ];
+
+  return {
+    isDemo: true,
+    fileName: 'demo_zelva_25d_retro.mp4',
+    fileSizeBytes: 3_940_000,
+    width: 1080,
+    height: 1920,
+    duration: 9.0,
+    targetFps: 30,
+    sampleFps: 3,
+    cutThreshold: 22,
+    bpm: 0,
+    mood: 'Dramatic Low-Key (4.8:1)',
+    contrastRatio: '4.8:1',
+    edgeDensity: 0.19,
+    flatRatio: 0.56,
+    detectedStyleKey: 'zelva',
+    stylePreset: 'zelva',
+    detectedProductionMode: 'parallax_25d',
+    productionMode: 'auto',
+    detectedSoundGrammar: 'zero_music_sfx',
+    soundGrammar: 'auto',
+    renderTarget: 'hyperframes',
+    airGapped: true,
+    palette: { bg: '#1d1c29', primary: '#ff9a00', accent: '#facc15', text: '#fef9c3' },
+    deltas: bhattSeries.map((diff, i) => ({
+      t: Number((i * 0.5).toFixed(2)),
+      diff,
+      isCut: [3, 6, 9, 12].includes(i),
+    })),
+    // Sparse spoken voice + transient SFX spikes (zero music floor)
+    audioBins: Array.from({ length: 64 }, (_, i) =>
+      i % 9 === 0 ? 0.04 : Number((0.06 + 0.78 * Math.abs(Math.sin(i * 1.15) ** 3)).toFixed(3))
+    ),
+    shots,
+  };
+}
+

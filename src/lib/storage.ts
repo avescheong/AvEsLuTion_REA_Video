@@ -30,6 +30,28 @@ export function loadSavedProject(): StudioProject | null {
     if (parsed && typeof parsed.fileName === 'string' && Array.isArray(parsed.shots)) {
       return {
         ...(parsed as StudioProject),
+        detectedProductionMode:
+          parsed.detectedProductionMode === 'parallax_25d' ||
+          parsed.detectedProductionMode === 'hybrid_3d_2d'
+            ? parsed.detectedProductionMode
+            : 'pure_3d',
+        productionMode:
+          parsed.productionMode === 'parallax_25d' ||
+          parsed.productionMode === 'hybrid_3d_2d' ||
+          parsed.productionMode === 'pure_3d'
+            ? parsed.productionMode
+            : 'auto',
+        detectedSoundGrammar:
+          parsed.detectedSoundGrammar === 'zero_music_sfx' ||
+          parsed.detectedSoundGrammar === 'ambient_doc'
+            ? parsed.detectedSoundGrammar
+            : 'beat_synced_bgm',
+        soundGrammar:
+          parsed.soundGrammar === 'zero_music_sfx' ||
+          parsed.soundGrammar === 'beat_synced_bgm' ||
+          parsed.soundGrammar === 'ambient_doc'
+            ? parsed.soundGrammar
+            : 'auto',
         renderTarget: parsed.renderTarget === 'standalone' ? 'standalone' : 'hyperframes',
         airGapped: typeof parsed.airGapped === 'boolean' ? parsed.airGapped : true,
       };
