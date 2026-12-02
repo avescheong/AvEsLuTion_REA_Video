@@ -9,10 +9,11 @@ interface HeaderProps {
   shotCount: number;
 }
 
-const STEPS: Array<{ id: StepId; index: string; label: string }> = [
-  { id: 'analyze', index: '01', label: 'Analyze Video' },
-  { id: 'pack', index: '02', label: 'Review & Export' },
-  { id: 'story', index: '03', label: 'Create Story' },
+const STEPS: Array<{ id: StepId; index: string; label: string; mobileLabel: string }> = [
+  { id: 'analyze', index: '01', label: 'Analyze', mobileLabel: 'Analyze' },
+  { id: 'camera', index: '02', label: 'Camera Lab', mobileLabel: 'Camera' },
+  { id: 'pack', index: '03', label: 'Export Pack', mobileLabel: 'Export' },
+  { id: 'story', index: '04', label: 'Story Factory', mobileLabel: 'Story' },
 ];
 
 export function Header({
@@ -24,7 +25,7 @@ export function Header({
 }: HeaderProps) {
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur dark:border-slate-800 dark:bg-[#0e1320]/95">
-      <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-2 px-3 py-2.5 sm:gap-8 sm:px-6 sm:py-3">
+      <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-2 px-3 py-2.5 sm:gap-6 sm:px-6 sm:py-3">
         {/* Zone 1: Single-line brand wordmark */}
         <button
           type="button"
@@ -58,11 +59,10 @@ export function Header({
         </button>
 
         {/* Zone 2: Clean single-line workspace step links */}
-        <nav aria-label="Studio workflow steps" className="flex items-center gap-2 sm:gap-6">
+        <nav aria-label="Studio workflow steps" className="flex items-center gap-1.5 sm:gap-5">
           {STEPS.map((s) => {
             const active = activeStep === s.id;
-            const mobileLabel =
-              s.id === 'analyze' ? 'Analyze' : s.id === 'pack' ? 'Export' : 'Story';
+            const mobileLabel = s.mobileLabel;
             return (
               <button
                 key={s.id}

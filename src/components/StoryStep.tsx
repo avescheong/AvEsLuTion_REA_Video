@@ -1,6 +1,18 @@
-import { useMemo, useRef } from 'react';
-import { AlertCircle, Copy, Download, FolderInput, Rocket } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
 import {
+  AlertCircle,
+  Copy,
+  Download,
+  FolderInput,
+  Globe,
+  Layers,
+  Plus,
+  Rocket,
+  Trash2,
+  Zap,
+} from 'lucide-react';
+import {
+  BatchVariant,
   ContinuityModeKey,
   HYPERFRAMES_VERSION,
   PRODUCTION_MODES,
@@ -14,6 +26,7 @@ import {
 } from '../types/studio';
 import { buildNewStoryPrompt, computeStoryMetrics } from '../lib/pack';
 import { getActiveProductionMode, getActiveSoundGrammar } from '../lib/forensics';
+import { OFFLINE_ENGINE_BENCHMARKS } from '../lib/cameraRigs';
 import { Simulator3DCanvas } from './Simulator3DCanvas';
 
 interface StoryStepProps {
@@ -38,12 +51,60 @@ export function StoryStep({
   onOneClickLaunch,
 }: StoryStepProps) {
   const zipInputRef = useRef<HTMLInputElement | null>(null);
+  const [newVariantTopic, setNewVariantTopic] = useState('');
+  const [newVariantLang, setNewVariantLang] = useState('English (EN)');
   const metrics = useMemo(() => computeStoryMetrics(project, story), [project, story]);
   const promptText = useMemo(() => buildNewStoryPrompt(project, story), [project, story]);
 
   const isHf = project.renderTarget === 'hyperframes';
   const topicMissing = story.topic.trim().length < 3;
   const canExport = !topicMissing && project.shots.length > 0;
+  const batchVariants = story.batchVariants || [];
+
+  const handleAddVariant = () => {
+    const cleaned = newVariantTopic.trim() || story.topic.trim();
+    if (cleaned.length < 3) return;
+    const next: BatchVariant = {
+      id: `V${String(batchVariants.length + 1).padStart(2, '0')}`,
+      topic: cleaned,
+      lang: newVariantLang,
+      aspect: story.aspect,
+    };
+    onUpdateStory({ batchVariants: [...batchVariants, next] });
+    setNewVariantTopic('');
+  };
+
+  const handleAddMultiLangTrio = () => {
+    const baseTopic = story.topic.trim() || 'Why the Second Draw Always Wins';
+    const langs = [
+      'English (EN)',
+      'Traditional Chinese (ZH_TW)',
+      'Spanish (ES)',
+    ];
+    const existingKeys = new Set(
+      batchVariants.map((v) => `${v.topic.toLowerCase()}|${v.lang}`)
+    );
+    const additions: BatchVariant[] = [];
+    langs.forEach((lang) => {
+      if (!existingKeys.has(`${baseTopic.toLowerCase()}|${lang}`)) {
+        additions.push({
+          id: `V${String(batchVariants.length + additions.length + 1).padStart(2, '0')}`,
+          topic: baseTopic,
+          lang,
+          aspect: story.aspect,
+        });
+      }
+    });
+    if (additions.length > 0) {
+      onUpdateStory({ batchVariants: [...batchVariants, ...additions] });
+    }
+  };
+
+  const handleRemoveVariant = (id: string) => {
+    onUpdateStory({
+      batchVariants: batchVariants.filter((v) => v.id !== id),
+    });
+  };
 
   return (
     <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1.25fr_0.95fr]">
@@ -408,6 +469,168 @@ export function StoryStep({
           </div>
         </section>
 
+        {/* 100x Parallel Batch Factory Queue & Offline VM Engine Speed Benchmark */}
+        <section className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 dark:border-slate-800 dark:bg-[#111726]">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4 dark:border-slate-800">
+            <div>
+              <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-slate-100">
+                <Layers className="h-4 w-4 text-blue-600 dark:text-blue-400" aria-hidden="true" />
+                <span>100x Parallel Batch Factory Queue</span>
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                Queue multi-language or multi-topic variants. Embedded directly into{' '}
+                <span className="font-mono text-slate-700 dark:text-slate-300">
+                  scripts/batch_factory.sh
+                </span>{' '}
+                with parallel chunk rendering + 2-pass <span className="font-mono">-14 LUFS</span>{' '}
+                normalization.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleAddMultiLangTrio}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50/70 px-3 py-1.5 text-xs font-semibold text-blue-700 transition-colors hover:border-blue-400 hover:bg-blue-100/70 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-300"
+            >
+              <Globe className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Add Multi-Language Trio (EN + ZH_TW + ES)</span>
+            </button>
+          </div>
+
+          {/* Add Variant Row */}
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <input
+              type="text"
+              aria-label="New batch variant topic"
+              value={newVariantTopic}
+              onChange={(e) => setNewVariantTopic(e.target.value)}
+              placeholder={`Optional variant topic (defaults to "${story.topic.slice(0, 34)}...")`}
+              className="h-9 min-w-[200px] flex-1 rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+            />
+            <select
+              aria-label="Batch variant language"
+              value={newVariantLang}
+              onChange={(e) => setNewVariantLang(e.target.value)}
+              className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+            >
+              <option value="English (EN)">English (EN)</option>
+              <option value="Traditional Chinese (ZH_TW)">Traditional Chinese (ZH_TW)</option>
+              <option value="Simplified Chinese (ZH_CN)">Simplified Chinese (ZH_CN)</option>
+              <option value="Spanish (ES)">Spanish (ES)</option>
+              <option value="Japanese (JA)">Japanese (JA)</option>
+            </select>
+            <button
+              type="button"
+              onClick={handleAddVariant}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 text-xs font-semibold text-white transition-colors hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-950"
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Add Variant</span>
+            </button>
+          </div>
+
+          {/* Queued Variants List */}
+          <div
+            data-testid="batch-variant-list"
+            className="mt-3 divide-y divide-slate-200 rounded-lg border border-slate-200 bg-slate-50 dark:divide-slate-800 dark:border-slate-800 dark:bg-[#0c111d]"
+          >
+            {batchVariants.length === 0 ? (
+              <div className="px-3.5 py-3 text-xs text-slate-500 dark:text-slate-400">
+                Single-video render mode active (1 variant). Click{' '}
+                <strong className="text-slate-800 dark:text-slate-200">
+                  Add Multi-Language Trio
+                </strong>{' '}
+                or add custom variants to export a multi-episode{' '}
+                <span className="font-mono">batch_factory.sh</span> queue.
+              </div>
+            ) : (
+              batchVariants.map((v, idx) => (
+                <div
+                  key={v.id}
+                  className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs"
+                >
+                  <div className="min-w-0">
+                    <span className="font-mono font-bold text-blue-600 dark:text-blue-400">
+                      #{String(idx + 1).padStart(2, '0')}
+                    </span>
+                    <span className="mx-2 font-semibold text-slate-900 dark:text-slate-100">
+                      {v.topic}
+                    </span>
+                    <span className="text-slate-500 dark:text-slate-400">
+                      · {v.lang} · {v.aspect.split('|')[0]}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveVariant(v.id)}
+                    aria-label={`Remove variant ${v.id}`}
+                    className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ))
+            )}
+          </div>
+
+          {/* Offline VM Render Engine Speed Benchmarks */}
+          <div className="mt-5 border-t border-slate-200 pt-4 dark:border-slate-800">
+            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-slate-100">
+                <Zap className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                <span>Offline VM Render Speed Benchmark (30s 1080p @ 30fps, CPU-Only)</span>
+              </h3>
+              <span className="font-mono text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                Up to 11.5× faster than MoviePy
+              </span>
+            </div>
+
+            <div className="space-y-2">
+              {OFFLINE_ENGINE_BENCHMARKS.map((item) => {
+                const widthPct = Math.min(100, Math.round((item.secondsPer30s1080p / 86.6) * 100));
+                const isSlow = item.secondsPer30s1080p >= 60;
+                const isOpenCv = item.name.includes('OpenCV');
+                return (
+                  <div key={item.name} className="space-y-1">
+                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                      <span className="font-semibold text-slate-800 dark:text-slate-200">
+                        {item.name}
+                        <span className="ml-1.5 font-normal text-slate-500 dark:text-slate-400">
+                          — {item.bestUse}
+                        </span>
+                      </span>
+                      <span className="shrink-0 font-mono font-bold tabular-nums text-slate-900 dark:text-slate-100">
+                        {item.secondsPer30s1080p.toFixed(1)}s{' '}
+                        <span
+                          className={
+                            isSlow
+                              ? 'text-slate-400'
+                              : 'text-emerald-600 dark:text-emerald-400'
+                          }
+                        >
+                          ({item.speedupVsMoviePy})
+                        </span>
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                      <div
+                        className={`h-full rounded-full ${
+                          isSlow
+                            ? 'bg-slate-400 dark:bg-slate-600'
+                            : isOpenCv
+                              ? 'bg-emerald-500'
+                              : 'bg-blue-600 dark:bg-blue-400'
+                        }`}
+                        style={{ width: `${Math.max(8, widthPct)}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
         {/* Ready-to-Drop Master Prompt */}
         <section className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 dark:border-slate-800 dark:bg-[#111726]">
           <div className="mb-3 flex items-center justify-between gap-2">
@@ -444,8 +667,8 @@ export function StoryStep({
 
         <p className="mt-2.5 text-center text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
           {isHf
-            ? `Copies your tailored prompt (${PRODUCTION_MODES[getActiveProductionMode(project.productionMode, project.detectedProductionMode)].shortName} · ${SOUND_GRAMMARS[getActiveSoundGrammar(project.soundGrammar, project.detectedSoundGrammar)].shortName}) and downloads the 12-file HyperFrames v${HYPERFRAMES_VERSION} + Autonomous Gemini Director ZIP.`
-            : 'Copies your tailored prompt and downloads the 10-file Standalone + Autonomous Gemini Director ZIP.'}
+            ? `Copies your tailored prompt (${PRODUCTION_MODES[getActiveProductionMode(project.productionMode, project.detectedProductionMode)].shortName} · ${SOUND_GRAMMARS[getActiveSoundGrammar(project.soundGrammar, project.detectedSoundGrammar)].shortName}) and downloads the 15-file HyperFrames v${HYPERFRAMES_VERSION} + 16-Rig Camera DSL + OpenCV & Batch Factory ZIP.`
+            : 'Copies your tailored prompt and downloads the 13-file Standalone + 16-Rig Camera DSL + OpenCV & Batch Factory ZIP.'}
         </p>
       </aside>
     </div>

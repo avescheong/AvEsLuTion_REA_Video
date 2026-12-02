@@ -58,6 +58,7 @@ interface PackStepProps {
   onDeleteShot: (index: number) => void;
   onSplitShot: (index: number) => void;
   onReorderShot: (fromIndex: number, toIndex: number) => void;
+  onAutoChoreograph: () => void;
   onGoStory: () => void;
 }
 
@@ -74,6 +75,7 @@ export function PackStep({
   onDeleteShot,
   onSplitShot,
   onReorderShot,
+  onAutoChoreograph,
   onGoStory,
 }: PackStepProps) {
   const [subtab, setSubtab] = useState<PackSubtabId>('files');
@@ -101,9 +103,12 @@ export function PackStep({
       return [
         { key: 'styleSpec', label: 'STYLE_SPEC.md' },
         { key: 'geminiDirector', label: 'GEMINI_AUTONOMOUS_DIRECTOR.md' },
+        { key: 'cameraRigsDsl', label: 'CAMERA_RIGS_DSL.json' },
         { key: 'assetManifest', label: 'ASSET_MANIFEST_TEMPLATE.json' },
         { key: 'videoMd', label: 'VIDEO.md' },
         { key: 'starterHtml', label: 'index.html' },
+        { key: 'opencvRenderPy', label: 'render_25d_opencv.py' },
+        { key: 'batchFactorySh', label: 'batch_factory.sh' },
         { key: 'hyperframesPkg', label: 'package.json' },
         { key: 'offlineSetupSh', label: 'setup_offline.sh' },
         { key: 'pipelineSh', label: 'render_and_mux.sh' },
@@ -112,9 +117,12 @@ export function PackStep({
     return [
       { key: 'styleSpec', label: 'STYLE_SPEC.md' },
       { key: 'geminiDirector', label: 'GEMINI_AUTONOMOUS_DIRECTOR.md' },
+      { key: 'cameraRigsDsl', label: 'CAMERA_RIGS_DSL.json' },
       { key: 'assetManifest', label: 'ASSET_MANIFEST_TEMPLATE.json' },
       { key: 'videoMd', label: 'VIDEO.md' },
       { key: 'starterHtml', label: 'rea_3d_starter.html' },
+      { key: 'opencvRenderPy', label: 'render_25d_opencv.py' },
+      { key: 'batchFactorySh', label: 'batch_factory.sh' },
       { key: 'pipelineSh', label: 'render_and_mux.sh' },
     ];
   }, [isHf]);
@@ -175,8 +183,8 @@ export function PackStep({
             </h1>
             <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
               {isHf
-                ? `Exports a 12-file offline HyperFrames v${HYPERFRAMES_VERSION} + Autonomous Gemini Director bundle (Apache-2.0).`
-                : 'Exports a 10-file Standalone Playwright + FFmpeg + Autonomous Gemini Director bundle.'}
+                ? `Exports a 15-file offline HyperFrames v${HYPERFRAMES_VERSION} + 16-Rig Camera DSL + OpenCV & 100x Batch Factory bundle.`
+                : 'Exports a 13-file Standalone Playwright + OpenCV + 16-Rig Camera DSL + 100x Batch Factory bundle.'}
             </p>
           </div>
 
@@ -305,14 +313,14 @@ export function PackStep({
           </div>
         </div>
 
-        {/* HyperFrames Preflight & Authoring Compliance Strip */}
+        {/* HyperFrames Preflight & Authoring Compliance Strip (6 checks in balanced 2x3 grid) */}
         {isHf && (
           <div
             data-testid="hyperframes-preflight"
-            className="mt-3 grid grid-cols-1 divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-5 lg:divide-x dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900/50"
+            className="mt-3 grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 sm:grid-cols-2 lg:grid-cols-3 dark:border-slate-800 dark:bg-slate-800"
           >
             {preflightChecks.map((check) => (
-              <div key={check.id} className="min-w-0 p-3">
+              <div key={check.id} className="min-w-0 bg-white p-3 dark:bg-[#0f1524]">
                 <div className="flex items-center justify-between gap-1.5">
                   <span className="text-[11px] font-bold text-slate-800 dark:text-slate-200">
                     {check.label}
@@ -350,6 +358,16 @@ export function PackStep({
                   >
                     <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
                     Auto-Fix Contrast
+                  </button>
+                )}
+                {check.id === 'camera-duty-cycle' && !check.passed && (
+                  <button
+                    type="button"
+                    onClick={onAutoChoreograph}
+                    className="mt-1.5 inline-flex items-center gap-1 rounded bg-blue-600 px-2 py-0.5 text-[10px] font-semibold text-white hover:bg-blue-700 dark:bg-blue-500 dark:text-slate-950"
+                  >
+                    <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
+                    Auto-Choreograph (≥75%)
                   </button>
                 )}
               </div>

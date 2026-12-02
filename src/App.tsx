@@ -3,6 +3,7 @@ import { Moon, RotateCcw, Sun } from 'lucide-react';
 import {
   CAMERA_MOVES,
   CachedFrameMetric,
+  CameraRigId,
   DEFAULT_STORY_CONFIG,
   ExportFileKey,
   PaletteColors,
@@ -15,6 +16,7 @@ import {
   buildDemoCachedFrames,
   buildDemoProject,
   buildRetro25DDemoProject,
+  buildRicksClipsDemoProject,
   makeDemoThumb,
 } from './lib/demoData';
 import {
@@ -39,10 +41,16 @@ import {
   getExportFiles,
   parseStylePackZip,
 } from './lib/pack';
+import {
+  autoChoreographShots,
+  computeCameraDutyCycle,
+  getCameraRigById,
+} from './lib/cameraRigs';
 import { renderContactSheetBlob } from './lib/contactSheet';
 import { runOfflineVideoForensics } from './lib/videoAnalyzer';
 import { Header } from './components/Header';
 import { AnalyzeStep } from './components/AnalyzeStep';
+import { CameraLabStep } from './components/CameraLabStep';
 import { PackStep } from './components/PackStep';
 import { StoryStep } from './components/StoryStep';
 
@@ -134,15 +142,16 @@ export default function App() {
     return () => cancelAnimationFrame(rafId);
   }, [videoUrl, isPreviewPlaying, activeStep, project.duration]);
 
-  // Keyboard shortcuts: 1/2/3 step switch when not typing in an input
+  // Keyboard shortcuts: 1/2/3/4 step switch when not typing in an input
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === '1') setActiveStep('analyze');
-      else if (e.key === '2') setActiveStep('pack');
-      else if (e.key === '3') setActiveStep('story');
+      else if (e.key === '2') setActiveStep('camera');
+      else if (e.key === '3') setActiveStep('pack');
+      else if (e.key === '4') setActiveStep('story');
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -290,6 +299,59 @@ export default function App() {
     );
     showToast('Loaded 2.5D Retro Ink demo pack');
   }, [videoUrl, showToast]);
+
+  const handleLoadRicksDemo = useCallback(() => {
+    if (videoUrl) URL.revokeObjectURL(videoUrl);
+    setVideoFile(null);
+    setVideoUrl(null);
+    setPreviewTime(0);
+    setIsPreviewPlaying(false);
+    setCachedFrames([]);
+    const demo = buildRicksClipsDemoProject();
+    const duty = computeCameraDutyCycle(demo.shots);
+    setProject(demo);
+    setStory((prev) => ({
+      ...prev,
+      topic: 'Why the Second Draw Always Wins in a Western Standoff',
+    }));
+    setStatusMessage(
+      `Loaded Ricks Clips Hybrid 3D+2D demo (${duty.dutyCyclePct}% camera duty cycle · 23% shadow budget · Eye-Pupil Portal dive).`
+    );
+    showToast('Loaded Ricks Clips camera study demo');
+  }, [videoUrl, showToast]);
+
+  const handleApplyRigToShot = useCallback(
+    (shotIndex: number, rigId: CameraRigId, impactShake: boolean) => {
+      const rig = getCameraRigById(rigId);
+      setProject((prev) => {
+        const nextShots = prev.shots.map((s, idx) =>
+          idx === shotIndex
+            ? {
+                ...s,
+                rigId: rig.id,
+                camera: rig.cameraMoveLabel,
+                impactShake,
+              }
+            : s
+        );
+        return { ...prev, shots: nextShots };
+      });
+      showToast(
+        `Applied ${rig.name}${impactShake ? ' + Impact Shake' : ''} to S${String(shotIndex + 1).padStart(2, '0')}`
+      );
+    },
+    [showToast]
+  );
+
+  const handleAutoChoreograph = useCallback(() => {
+    setProject((prev) => {
+      const styleKey =
+        prev.stylePreset === 'auto' ? prev.detectedStyleKey : prev.stylePreset;
+      const upgraded = autoChoreographShots(prev.shots, styleKey);
+      return { ...prev, shots: upgraded };
+    });
+    showToast('Auto-choreographed timeline to ≥75% active camera motion!');
+  }, [showToast]);
 
   const handleResetWorkspace = useCallback(() => {
     clearSavedStudioState();
@@ -543,7 +605,7 @@ export default function App() {
             <span aria-hidden="true" className="hidden sm:inline">
               ·
             </span>
-            <span className="hidden sm:inline">Press 1 / 2 / 3 to switch steps</span>
+            <span className="hidden sm:inline">Press 1–4 to switch steps</span>
           </div>
 
           <div className="flex items-center gap-3">
@@ -610,6 +672,7 @@ export default function App() {
             onCancelScan={handleCancelScan}
             onLoadDemo={handleLoadDemo}
             onLoadRetroDemo={handleLoadRetroDemo}
+            onLoadRicksDemo={handleLoadRicksDemo}
             onUpdateProject={(patch) => setProject((p) => ({ ...p, ...patch }))}
             onCutThresholdChange={handleCutThresholdChange}
             onPaletteChange={handlePaletteChange}
@@ -618,7 +681,17 @@ export default function App() {
             onToggleCutAtTime={handleToggleCutAtTime}
             onVideoLoadedMetadata={handleVideoLoadedMetadata}
             onDownloadZip={handleDownloadZip}
+            onGoCameraLab={() => setActiveStep('camera')}
             onGoStory={() => setActiveStep('story')}
+          />
+        )}
+
+        {activeStep === 'camera' && (
+          <CameraLabStep
+            project={project}
+            onApplyRigToShot={handleApplyRigToShot}
+            onAutoChoreograph={handleAutoChoreograph}
+            onCopyText={copyText}
           />
         )}
 
@@ -636,6 +709,7 @@ export default function App() {
             onDeleteShot={handleDeleteShot}
             onSplitShot={handleSplitShot}
             onReorderShot={handleReorderShot}
+            onAutoChoreograph={handleAutoChoreograph}
             onGoStory={() => setActiveStep('story')}
           />
         )}

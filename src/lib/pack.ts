@@ -28,6 +28,15 @@ import {
   suggestSceneRecipe,
   validateShots,
 } from './forensics';
+import {
+  buildBatchFactorySh,
+  buildCameraChoreographyJson,
+  buildOfflineOpenCvRenderPy,
+  computeCameraDutyCycle,
+  inferRigIdFromCameraString,
+  RICKS_SHADOW_BUDGET_PCT,
+  VIRAL_DUTY_CYCLE_TARGET,
+} from './cameraRigs';
 
 /** Escape Markdown table cell delimiters & linebreaks so exported Markdown never corrupts */
 export function escapeMdCell(value: string): string {
@@ -74,6 +83,8 @@ export function evaluateHyperFramesPreflight(
     project.shots.length > 0 &&
     project.shots.every((s) => Boolean(getHyperFramesShader(s.transition).slug));
 
+  const duty = computeCameraDutyCycle(project.shots);
+
   return [
     {
       id: 'no-timeline-guard',
@@ -97,6 +108,12 @@ export function evaluateHyperFramesPreflight(
         issues.length === 0
           ? `${project.shots.length} contiguous shots (0 blank_span overlaps)`
           : `${issues.length} timeline error(s) will fail hyperframes check`,
+    },
+    {
+      id: 'camera-duty-cycle',
+      label: 'Camera Duty Cycle',
+      passed: duty.meetsViralTarget,
+      detail: `${duty.dutyCyclePct}% active motion (Ricks Clips viral target >= ${VIRAL_DUTY_CYCLE_TARGET}%)`,
     },
     {
       id: 'shader-transitions',
@@ -634,15 +651,41 @@ grid.material.opacity = 0.25;
 grid.material.transparent = true;
 scene.add(grid);
 
+// Stateless Trauma-Squared Camera Shake (Squirrel Eiserloh GDC model: shake = trauma^2, 100% seek-safe)
+const IMPACTS = SHOTS.filter((s) => s.impactShake || s.camera.includes('Crash') || s.camera.includes('Dutch')).map((s) => ({
+  t0: Number((s.start + (s.end - s.start) * 0.3).toFixed(2)),
+  amount: 0.72,
+  decay: 1.75,
+}));
+function detNoise(ch, x) {
+  return (Math.sin(x * 1.13 + ch * 17.31) + Math.sin(x * 2.41 + ch * 31.73) * 0.5) / 1.5;
+}
+function getShake(t, impacts) {
+  let trauma = 0;
+  for (const { t0, amount, decay } of impacts) {
+    if (t >= t0) trauma += Math.max(0, amount - decay * (t - t0));
+  }
+  const s = Math.min(1, trauma) ** 2;
+  return {
+    dx: 0.18 * s * detNoise(1, t * 28),
+    dy: 0.24 * s * detNoise(2, t * 28),
+    roll: 0.08 * s * detNoise(3, t * 24),
+  };
+}
+const _lookMat = new THREE.Matrix4();
+const _qStart = new THREE.Quaternion();
+const _qTarget = new THREE.Quaternion();
+
 ${
-  is25D
-    ? `// 2.5D Multi-Plane Z-Depth Parallax Stage (BG Z=-6, Props Z=-2, Character Z=0, FG Z=+1.5)
-// Replace placeholder planes with chroma-keyed RGBA textures from assets/sets/ & assets/cutouts/
+  is25D || prodModeKey === 'hybrid_3d_2d'
+    ? `// 2.5D / Hybrid 3D+2D Multi-Plane Parallax Stage (BG Z=-6, Props Z=-2, Billboard Char Z=0, FG Occluder Z=+1.5)
+// 2D Billboard + Real 3D Cast Shadows: alphaTest=0.5, depthWrite=true, DoubleSide, RGBADepthPacking customDepthMaterial
 const bgPlane = new THREE.Mesh(
   new THREE.PlaneGeometry(14, 18),
   new THREE.MeshStandardMaterial({ color: PALETTE.bg, roughness: 0.92, metalness: 0.04 })
 );
 bgPlane.position.set(0, 0.5, -6.0);
+bgPlane.receiveShadow = true;
 scene.add(bgPlane);
 
 const propAnchor = new THREE.Mesh(
@@ -650,18 +693,33 @@ const propAnchor = new THREE.Mesh(
   new THREE.MeshStandardMaterial({ color: PALETTE.accent, roughness: 0.65, metalness: 0.05 })
 );
 propAnchor.position.set(1.4, -0.35, -2.0);
+propAnchor.castShadow = true;
 scene.add(propAnchor);
 
 const charGroup = new THREE.Group();
 const charCutout = new THREE.Mesh(
   new THREE.PlaneGeometry(2.2, 3.6),
-  new THREE.MeshStandardMaterial({ color: PALETTE.primary, roughness: 0.72, metalness: 0.05 })
+  new THREE.MeshStandardMaterial({
+    color: PALETTE.primary,
+    roughness: 0.72,
+    metalness: 0.05,
+    transparent: false,
+    alphaTest: 0.5,
+    depthWrite: true,
+    side: THREE.DoubleSide,
+  })
 );
+charCutout.castShadow = true;
+charCutout.customDepthMaterial = new THREE.MeshDepthMaterial({
+  depthPacking: THREE.RGBADepthPacking,
+  alphaTest: 0.5,
+});
 charCutout.position.y = 0.2;
 charGroup.add(charCutout);
 charGroup.position.set(-0.3, -0.1, 0.0);
 scene.add(charGroup);
 
+// Blurred near-plane foreground occluder (Ricks Clips boardwalk post / trough at Z=+1.5)
 const fgOccluder = new THREE.Mesh(
   new THREE.PlaneGeometry(1.5, 5.2),
   new THREE.MeshStandardMaterial({ color: '#05070c', roughness: 0.95 })
@@ -669,11 +727,11 @@ const fgOccluder = new THREE.Mesh(
 fgOccluder.position.set(-2.6, -0.4, 1.5);
 scene.add(fgOccluder);
 
-// Continuous Centripetal CatmullRomCurve3 2.5D Parallax Camera (zero frozen feel across cuts)
+// Continuous Centripetal CatmullRomCurve3 2.5D/Hybrid Parallax Camera (zero frozen feel across cuts)
 const waypoints = (SHOTS.length >= 2 ? SHOTS : [{ camera: 'Dolly-In' }, { camera: 'Truck Right' }]).map((s, i) => {
   const dir = i % 2 === 0 ? -0.9 : 0.9;
   const z = s.camera.includes('Dolly-In') || s.camera.includes('Crash') ? 4.4 : s.camera.includes('Dolly-Out') ? 6.8 : 5.6;
-  const x = s.camera.includes('Truck') ? dir * 1.35 : dir * 0.55;
+  const x = s.camera.includes('Truck') || s.camera.includes('Foreground') ? dir * 1.45 : dir * 0.55;
   return new THREE.Vector3(x, 0.35 + (i % 3) * 0.14, z);
 });
 const camCurve = new THREE.CatmullRomCurve3(waypoints, false, 'centripetal');
@@ -685,12 +743,21 @@ window.__renderFrame = (t) => {
   const u = META.duration > 0 ? clamped / META.duration : 0;
   const shot = SHOTS.find((s) => clamped >= s.start && clamped < s.end) || SHOTS[SHOTS.length - 1] || { id: 'S01', script: '', camera: 'Dolly-In', start: 0, end: META.duration };
   const localP = Math.min(1, Math.max(0, (clamped - shot.start) / Math.max(0.01, shot.end - shot.start)));
+  const shake = getShake(clamped, IMPACTS);
 
   const pos = camCurve.getPointAt(Math.min(1, Math.max(0, u)));
-  camera.position.copy(pos);
-  camera.fov = shot.camera.includes('Crash') ? 45 - localP * 10 : 45 - Math.sin(localP * Math.PI) * 3;
+  camera.position.set(pos.x + shake.dx, pos.y + shake.dy, pos.z);
+  camera.fov = shot.camera.includes('Crash') ? 45 - localP * 12 : shot.camera.includes('Vertigo') ? 32 + localP * 30 : 45 - Math.sin(localP * Math.PI) * 3;
   camera.updateProjectionMatrix();
-  camera.lookAt(pos.x * 0.25, 0.15, -0.5);
+
+  // Gimbal-safe Quaternion SLERP lookAt + Trauma roll
+  _lookMat.lookAt(camera.position, new THREE.Vector3(pos.x * 0.25, 0.15, -0.5), camera.up);
+  _qTarget.setFromRotationMatrix(_lookMat);
+  camera.quaternion.slerpQuaternions(_qStart.copy(_qTarget), _qTarget, 1.0);
+  camera.rotateZ(shake.roll + (shot.camera.includes('Dutch') ? 0.21 * localP : 0));
+
+  // Cylindrical Y-axis billboarding keeps 2D characters upright during crane-ups
+  charGroup.rotation.y = Math.atan2(camera.position.x - charGroup.position.x, camera.position.z - charGroup.position.z);
 
   // Zero-frozen-feel micro-life: breathing scale + subtle weight sway
   const breath = 1 + 0.018 * Math.sin(clamped * 2.2);
@@ -700,7 +767,7 @@ window.__renderFrame = (t) => {
 
   renderer.render(scene, camera);
   captionEl.textContent = shot.script || '';
-  readoutEl.textContent = \`\${clamped.toFixed(2)}s / \${META.duration}s • \${shot.id} • 2.5D Parallax • \${shot.camera.split('(')[0].trim()}\`;
+  readoutEl.textContent = \`\${clamped.toFixed(2)}s / \${META.duration}s • \${shot.id} • 2.5D/Hybrid • \${shot.camera.split('(')[0].trim()}\`;
   scrubberEl.value = String(Math.round(u * 1000));
 };`
     : `// Hero 3D sculptural assembly (replace with your vendored GLB via window.__hyperframes.assetUrl)
@@ -736,13 +803,19 @@ window.__renderFrame = (t) => {
   const u = META.duration > 0 ? clamped / META.duration : 0;
   const shot = SHOTS.find((s) => clamped >= s.start && clamped < s.end) || SHOTS[SHOTS.length - 1] || { id: 'S01', script: '', camera: 'Static', start: 0, end: META.duration };
   const localP = Math.min(1, Math.max(0, (clamped - shot.start) / Math.max(0.01, shot.end - shot.start)));
+  const shake = getShake(clamped, IMPACTS);
 
   const pos = camCurve.getPointAt(Math.min(1, Math.max(0, u)));
-  camera.position.copy(pos);
+  camera.position.set(pos.x + shake.dx, pos.y + shake.dy, pos.z);
   const targetFov = shot.camera.includes('Dolly-In') || shot.camera.includes('Crash') ? 45 - localP * 9 : 45 + Math.sin(localP * Math.PI) * 3;
   camera.fov = targetFov;
   camera.updateProjectionMatrix();
-  camera.lookAt(0, 0.15, 0);
+
+  // Gimbal-safe Quaternion SLERP lookAt + Trauma-Squared roll
+  _lookMat.lookAt(camera.position, new THREE.Vector3(0, 0.15, 0), camera.up);
+  _qTarget.setFromRotationMatrix(_lookMat);
+  camera.quaternion.slerpQuaternions(_qStart.copy(_qTarget), _qTarget, 1.0);
+  camera.rotateZ(shake.roll);
 
   heroGroup.rotation.y = clamped * 0.75;
   heroGroup.position.y = Math.sin(clamped * 2.2) * 0.16;
@@ -1032,7 +1105,10 @@ ${notes ? `- **Approved VO / Story Beats / Facts:** ${notes}\n` : ''}
 
 ${productionBlock}
 
-## 4. TECHNICAL EXECUTION RULES (GATE 2)
+## 4. CINEMA CAMERA CHOREOGRAPHY & 100x OFFLINE FACTORY RULES (GATE 2)
+- **Camera Duty Cycle Target:** Keep camera moving >= ${VIRAL_DUTY_CYCLE_TARGET}% of runtime (currently ${computeCameraDutyCycle(project.shots).dutyCyclePct}% in \`assets/CAMERA_RIGS_DSL.json\`). Sync movement beats to exact spoken words (WhisperX / Silero VAD forced alignment).
+- **2.5D/3D Craft Locks (Ricks Clips Standard):** Hold ~${RICKS_SHADOW_BUDGET_PCT}% warm-gray directional shadow budget (avoid muddy global bloom haze); use cylindrical Y-axis billboarding (\`atan2(dx, dz)\`) + \`customDepthMaterial\` (\`RGBADepthPacking\`) + \`alphaTest: 0.5\`; swap multi-angle 2D sprites past 45° orbit; prevent 2D-in-3D "ice skating" by matching 1s pose cadence during fast orbits; use \`Quaternion.slerpQuaternions\` on crane orbits and stateless Trauma-Squared shake (\`shake = trauma²\`) on slapstick impacts.
+- **Offline Render Engine Options (11.5x faster than MoviePy):** Use \`index.html\` (HyperFrames Chromium \`seek(t)\`), \`scripts/render_25d_opencv.py\` (OpenCV 4.11 + NumPy + FFmpeg pipe), or \`scripts/batch_factory.sh\` (parallel chunked batching + zero-re-encode \`ffmpeg -f concat -c copy\` + 2-pass \`-14 LUFS / -1.0 dBTP\` linear \`loudnorm\`).
 - **Scene Continuity:** ${cont.name}
 - **3D Engine & Assets:** ${story.engine}
 ${hfExecutionBlock}
@@ -1058,10 +1134,25 @@ export function getExportFiles(
       content: buildAssetManifestTemplateJson(project, story),
       mime: 'application/json',
     },
+    cameraRigsDsl: {
+      name: 'CAMERA_RIGS_DSL.json',
+      content: buildCameraChoreographyJson(project),
+      mime: 'application/json',
+    },
     starterHtml: {
       name: isHf ? 'index.html' : 'rea_3d_starter.html',
       content: buildStarterHtml(project),
       mime: 'text/html',
+    },
+    opencvRenderPy: {
+      name: 'render_25d_opencv.py',
+      content: buildOfflineOpenCvRenderPy(project),
+      mime: 'text/x-python',
+    },
+    batchFactorySh: {
+      name: 'batch_factory.sh',
+      content: buildBatchFactorySh(project, story),
+      mime: 'text/x-shellscript',
     },
     pipelineSh: {
       name: 'render_and_mux.sh',
@@ -1185,12 +1276,15 @@ export function buildPackZipEntries(
     { name: 'VIDEO.md', data: files.videoMd.content },
     { name: 'GEMINI_AUTONOMOUS_DIRECTOR.md', data: files.geminiDirector.content },
     { name: 'assets/ASSET_MANIFEST_TEMPLATE.json', data: files.assetManifest.content },
+    { name: 'assets/CAMERA_RIGS_DSL.json', data: files.cameraRigsDsl.content },
     { name: 'refs/sheets/storyboard_contact_sheet.png', data: contactSheetPngBytes },
     { name: 'refs/timeline.json', data: buildTimelineManifestJson(project, story) },
     {
       name: isHf ? 'index.html' : 'src/rea_3d_starter.html',
       data: files.starterHtml.content,
     },
+    { name: 'scripts/render_25d_opencv.py', data: files.opencvRenderPy.content },
+    { name: 'scripts/batch_factory.sh', data: files.batchFactorySh.content },
     { name: 'scripts/render_and_mux.sh', data: files.pipelineSh.content },
     { name: 'NEW_STORY_PROMPT.md', data: buildNewStoryPrompt(project, story) },
     {
@@ -1392,6 +1486,8 @@ export async function parseStylePackZip(
         seen: s.seen || '3D hero subject + environment',
         act: s.act || 'Continuous motion',
         camera: s.camera || 'Static Lock (FOV 45)',
+        rigId: s.rigId || inferRigIdFromCameraString(s.camera || 'Static Lock (FOV 45)', s.transition || ''),
+        impactShake: Boolean(s.impactShake),
         label: s.label || 'cg_3d',
         transition: s.transition || 'Match-on-Action (C1 Velocity Carryover)',
         recipe: s.recipe || suggestSceneRecipe(s.camera || 'Static Lock (FOV 45)', i, parsed.shots.length),

@@ -328,3 +328,146 @@ export function buildRetro25DDemoProject(): StudioProject {
   };
 }
 
+/**
+ * Built-in Ricks Clips — "Why the Second Draw Always Wins" (10M Views) camera study demo:
+ * 83% active camera duty cycle, Hybrid 3D + 2D, 23% warm-gray shadow budget,
+ * boardwalk foreground post occlusion, trauma-squared slapstick shake, and eye-pupil portal dive.
+ */
+export function buildRicksClipsDemoProject(): StudioProject {
+  const shots: ShotItem[] = [
+    {
+      id: 'S01',
+      start: 0.0,
+      end: 2.2,
+      script: 'In a Western duel, the fastest hand usually loses.',
+      seen: '3D dusty main street + spinning bullet projectile + 2D Eddie holster',
+      act: 'Time-shifted projectile follow-cam + shallow DOF rack-focus onto holster',
+      camera: 'Low-Angle Power Push',
+      rigId: 'low_angle_push',
+      impactShake: false,
+      label: 'cg_3d',
+      transition: 'Match-on-Action (C1 Velocity Carryover)',
+      recipe: 'Villain Walking at Camera',
+      thumb: makeDemoThumb('S01 HOOK PUSH', '#2b2118', '#facc15', 0),
+    },
+    {
+      id: 'S02',
+      start: 2.2,
+      end: 4.6,
+      script: 'The challenger reaches first—and lands face-down in the dirt.',
+      seen: 'Red-shirt 2D cowboy plane + 23% warm-gray sun shadow + dust burst',
+      act: 'Low-angle crash pull-out + trauma-squared camera shake on impact',
+      camera: 'Dutch-Angle Tension Tilt (12deg)',
+      rigId: 'dutch_tilt',
+      impactShake: true,
+      label: 'cg_3d',
+      transition: 'Whip-Pan Blur Bridge (360° Shutter)',
+      recipe: 'Evidence Slam on Table',
+      thumb: makeDemoThumb('S02 IMPACT', '#3a2618', '#f59e0b', 1),
+    },
+    {
+      id: 'S03',
+      start: 4.6,
+      end: 7.0,
+      script: 'Eddie lost a footrace to a guy carrying two full beers.',
+      seen: 'Saloon boardwalk + blurred wooden porch posts passing IN FRONT of 2D runners',
+      act: 'Constant-speed lateral truck with multi-plane foreground occlusion',
+      camera: 'Foreground-Wipe Reveal (f/1.8 Post)',
+      rigId: 'foreground_wipe',
+      impactShake: false,
+      label: 'parallax_25d',
+      transition: 'Eye-Trace Focal Anchor',
+      recipe: 'Crowd Sideways Sweep',
+      thumb: makeDemoThumb('S03 FG WIPE', '#291f17', '#eab308', 2),
+    },
+    {
+      id: 'S04',
+      start: 7.0,
+      end: 9.2,
+      script: 'Eddie never watches your face—he stares straight at your hand.',
+      seen: 'Medium two-shot on main street + blurred Photographs facade behind',
+      act: '85mm f/1.4 rack-focus pull from foreground holster to rival hand',
+      camera: 'Rack-Focus Depth Shift (near->far)',
+      rigId: 'rack_focus',
+      impactShake: false,
+      label: 'cg_3d',
+      transition: 'Orbital Arc Handoff (Tangential)',
+      recipe: 'Victim Tight Close-Up',
+      thumb: makeDemoThumb('S04 RACK DOF', '#2b2118', '#facc15', 3),
+    },
+    {
+      id: 'S05',
+      start: 9.2,
+      end: 12.0,
+      script: 'Because reacting is faster than deciding—watch inside his brain.',
+      seen: 'Saloon poker table + hanging lamp + multi-angle 2D cowboy sprite swap (>45deg)',
+      act: 'Quaternion SLERP crane-up orbit diving straight into black eye-pupil portal',
+      camera: 'Z-Axis Eye-Pupil Portal Dive',
+      rigId: 'portal_flythrough',
+      impactShake: false,
+      label: 'cg_3d',
+      transition: 'Dolly-Through Portal (FOV Ramp)',
+      recipe: 'Dramatic Desk Reveal',
+      thumb: makeDemoThumb('S05 PUPIL DIVE', '#1f1611', '#fbbf24', 4),
+    },
+    {
+      id: 'S06',
+      start: 12.0,
+      end: 14.4,
+      script: 'Eddie wired his eye directly to his trigger finger.',
+      seen: 'Curved Brain Control Room + telegraph desk + rotating horizon porthole',
+      act: 'Orbital reveal around empty operator chair + porthole match-cut exit',
+      camera: 'Orbit / Arc 35deg',
+      rigId: 'orbital_hero',
+      impactShake: true,
+      label: 'cg_3d',
+      transition: 'Match-on-Action (C1 Velocity Carryover)',
+      recipe: 'Final Punch-In Payoff',
+      thumb: makeDemoThumb('S06 BRAIN ARC', '#1e293b', '#facc15', 5),
+    },
+  ];
+
+  const bhattSeries = [
+    0.05, 0.08, 0.09, 0.07, 0.45, 0.09, 0.08, 0.07,
+    0.06, 0.47, 0.08, 0.09, 0.07, 0.44, 0.11, 0.08,
+    0.07, 0.49, 0.10, 0.09, 0.08, 0.07, 0.46, 0.09,
+    0.08, 0.06, 0.07, 0.05,
+  ];
+
+  return {
+    isDemo: true,
+    fileName: 'ricks_clips_second_draw_study.mp4',
+    fileSizeBytes: 5_480_000,
+    width: 1080,
+    height: 1920,
+    duration: 14.4,
+    targetFps: 30,
+    sampleFps: 3,
+    cutThreshold: 22,
+    bpm: 112,
+    mood: 'Warm Western Chiaroscuro · 23% Shadow Budget (4.4:1)',
+    contrastRatio: '4.4:1',
+    edgeDensity: 0.17,
+    flatRatio: 0.48,
+    detectedStyleKey: 'rick',
+    stylePreset: 'rick',
+    detectedProductionMode: 'hybrid_3d_2d',
+    productionMode: 'hybrid_3d_2d',
+    detectedSoundGrammar: 'beat_synced_bgm',
+    soundGrammar: 'auto',
+    renderTarget: 'hyperframes',
+    airGapped: true,
+    palette: { bg: '#241b14', primary: '#d97706', accent: '#facc15', text: '#fefce8' },
+    deltas: bhattSeries.map((diff, i) => ({
+      t: Number((i * 0.5).toFixed(2)),
+      diff,
+      isCut: [4, 9, 13, 17, 22].includes(i),
+    })),
+    audioBins: Array.from({ length: 64 }, (_, i) =>
+      Number((0.24 + 0.62 * Math.abs(Math.sin(i * 0.55))).toFixed(3))
+    ),
+    shots,
+  };
+}
+
+

@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
+  Camera,
   ChevronDown,
   ChevronUp,
   Download,
@@ -30,6 +31,7 @@ import {
   getActiveSoundGrammar,
   getContrastRatio,
 } from '../lib/forensics';
+import { computeCameraDutyCycle } from '../lib/cameraRigs';
 import { DemoPreviewPlayer } from './DemoPreviewPlayer';
 import { InteractiveTimeline } from './InteractiveTimeline';
 
@@ -49,6 +51,7 @@ interface AnalyzeStepProps {
   onCancelScan: () => void;
   onLoadDemo: () => void;
   onLoadRetroDemo: () => void;
+  onLoadRicksDemo: () => void;
   onUpdateProject: (patch: Partial<StudioProject>) => void;
   onCutThresholdChange: (nextVal: number) => void;
   onPaletteChange: (key: keyof PaletteColors, hex: string) => void;
@@ -57,6 +60,7 @@ interface AnalyzeStepProps {
   onToggleCutAtTime: (t: number) => void;
   onVideoLoadedMetadata: () => void;
   onDownloadZip: () => void;
+  onGoCameraLab: () => void;
   onGoStory: () => void;
 }
 
@@ -76,6 +80,7 @@ export function AnalyzeStep({
   onCancelScan,
   onLoadDemo,
   onLoadRetroDemo,
+  onLoadRicksDemo,
   onUpdateProject,
   onCutThresholdChange,
   onPaletteChange,
@@ -84,6 +89,7 @@ export function AnalyzeStep({
   onToggleCutAtTime,
   onVideoLoadedMetadata,
   onDownloadZip,
+  onGoCameraLab,
   onGoStory,
 }: AnalyzeStepProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -101,6 +107,7 @@ export function AnalyzeStep({
     project.duration > 0
       ? ((project.shots.length / project.duration) * 60).toFixed(1)
       : '0.0';
+  const dutyCycle = computeCameraDutyCycle(project.shots);
 
   const textContrast = getContrastRatio(project.palette.bg, project.palette.text);
   const lowContrast = textContrast < 4.5;
@@ -213,6 +220,15 @@ export function AnalyzeStep({
             >
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Load 2.5D Retro Demo</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onLoadRicksDemo}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300/80 bg-amber-50/80 px-3 py-1.5 text-xs font-semibold text-amber-900 transition-colors hover:border-amber-500 hover:bg-amber-100/80 dark:border-amber-700/70 dark:bg-amber-950/40 dark:text-amber-200"
+            >
+              <Camera className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Load Ricks Clips Demo</span>
             </button>
 
             <button
@@ -380,7 +396,10 @@ export function AnalyzeStep({
           </h2>
           <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
             {activeProdMode.shortName} · {activeSound.shortName} · {project.shots.length} shots ·{' '}
-            {project.mood} · {project.fileName}
+            <span className="font-mono font-semibold tabular-nums text-slate-800 dark:text-slate-200">
+              {dutyCycle.dutyCyclePct}% cam motion
+            </span>{' '}
+            · {project.fileName}
             {project.isDemo ? ' (Demo)' : ''}
           </p>
         </div>
@@ -388,12 +407,21 @@ export function AnalyzeStep({
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
+            onClick={onGoCameraLab}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 transition-colors hover:border-blue-500 hover:text-blue-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+          >
+            <Camera className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Open 16-Rig Camera Lab</span>
+          </button>
+
+          <button
+            type="button"
             onClick={onDownloadZip}
             disabled={project.shots.length === 0}
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 transition-colors hover:border-blue-500 hover:text-blue-600 disabled:opacity-45 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
           >
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Download Style Pack (.zip)</span>
+            <span>Download Pack (.zip)</span>
           </button>
 
           <button
@@ -401,7 +429,7 @@ export function AnalyzeStep({
             onClick={onGoStory}
             className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-950 dark:hover:bg-white"
           >
-            <span>Create New Story</span>
+            <span>Story Factory</span>
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         </div>

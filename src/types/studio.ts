@@ -5,14 +5,35 @@ export type ProductionModeSelection = 'auto' | ProductionMode;
 export type SoundGrammar = 'zero_music_sfx' | 'beat_synced_bgm' | 'ambient_doc';
 export type SoundGrammarSelection = 'auto' | SoundGrammar;
 export type ContinuityModeKey = 'spline_momentum' | 'whip_portal' | 'orbital_eyetrace';
-export type StepId = 'analyze' | 'pack' | 'story';
+export type StepId = 'analyze' | 'camera' | 'pack' | 'story';
 export type RenderTarget = 'hyperframes' | 'standalone';
+export type CameraRigId =
+  | 'dolly_zoom'
+  | 'whip_pan'
+  | 'orbital_hero'
+  | 'foreground_wipe'
+  | 'dutch_tilt'
+  | 'top_down_crane'
+  | 'portal_flythrough'
+  | 'handheld_breath'
+  | 'bullet_time_orbit'
+  | 'parallax_truck'
+  | 'rack_focus'
+  | 'isometric_glide'
+  | 'crash_zoom'
+  | 'low_angle_push'
+  | 'match_cut_iris'
+  | 'stepped_map_tilt';
+
 export type ExportFileKey =
   | 'styleSpec'
   | 'videoMd'
   | 'geminiDirector'
   | 'assetManifest'
+  | 'cameraRigsDsl'
   | 'starterHtml'
+  | 'opencvRenderPy'
+  | 'batchFactorySh'
   | 'pipelineSh'
   | 'hyperframesPkg'
   | 'offlineSetupSh';
@@ -116,10 +137,19 @@ export interface ShotItem {
   seen: string;
   act: string;
   camera: string;
+  rigId?: CameraRigId;
+  impactShake?: boolean;
   label: string;
   transition: string;
   recipe?: string;
   thumb: string;
+}
+
+export interface BatchVariant {
+  id: string;
+  topic: string;
+  lang: string;
+  aspect: string;
 }
 
 export interface DeltaPoint {
@@ -160,6 +190,7 @@ export interface StoryConfig {
   continuity: ContinuityModeKey;
   hook: string;
   notes: string;
+  batchVariants?: BatchVariant[];
 }
 
 export interface StudioProject {
@@ -206,14 +237,25 @@ export const CAMERA_MOVES = [
   'Static Lock (FOV 45)',
   'Dolly-In (45->35 easeOut)',
   'Dolly-Out (35->50 easeInOut)',
+  'Dolly Zoom (Vertigo)',
   'Truck Right (linear)',
   'Truck Left (linear)',
+  'Foreground-Wipe Reveal (f/1.8 Post)',
   'Pan Right (easeInOut)',
   'Tilt Up (reveal)',
   'Pedestal Down',
   'Orbit / Arc 35deg',
+  'Bullet-Time Freeze Orbit (120deg)',
+  'Z-Axis Eye-Pupil Portal Dive',
   'Whip Pan (fast)',
   'Crash Zoom (snap)',
+  'Rack-Focus Depth Shift (near->far)',
+  'Dutch-Angle Tension Tilt (12deg)',
+  'Top-Down Flat-Lay Crane (-90deg)',
+  'Isometric Diorama Glide (35.3deg)',
+  'Low-Angle Power Push',
+  'Match-Cut Iris Bridge',
+  'Stepped-Cadence 12fps Map Tilt',
   'Handheld Drift (subtle)',
 ] as const;
 
@@ -341,6 +383,7 @@ export const PRESETS: Record<StylePresetKey, StylePresetInfo> = {
 };
 
 export const QUICK_TOPICS = [
+  { label: 'Why Second Draw Wins (Ricks Clips)', topic: 'Why the Second Draw Always Wins in a Western Standoff' },
   { label: '1970s Heist (2.5D Retro)', topic: 'How One Man Pulled Off the Most Absurd 1970s Bank Heist' },
   { label: 'Deep-Sea Fish Pressure', topic: 'Why Deep-Sea Fish Explode When Brought to the Surface' },
   { label: 'Inside a Black Hole', topic: 'What Actually Happens Inside a Black Hole' },

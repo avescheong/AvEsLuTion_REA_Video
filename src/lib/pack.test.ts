@@ -23,7 +23,7 @@ import {
   parseStylePackZip,
   parseZipArchive,
 } from './pack';
-import { buildDemoProject, buildRetro25DDemoProject } from './demoData';
+import { buildDemoProject, buildRetro25DDemoProject, buildRicksClipsDemoProject } from './demoData';
 import { DEFAULT_STORY_CONFIG, HYPERFRAMES_VERSION } from '../types/studio';
 
 test('escapeMdCell and escapeHtmlScript sanitize unsafe characters', () => {
@@ -58,7 +58,7 @@ test('buildStarterHtml in HyperFrames mode exports v0.10.4 composition with data
   assert.ok(standaloneHtml.includes('cdn.jsdelivr.net/npm/three'));
 });
 
-test('buildStarterHtml in 2.5D Parallax Cutouts mode builds 4-plane Z-depth stage with breathing micro-life', () => {
+test('buildStarterHtml in 2.5D & Hybrid 3D+2D modes includes 4-plane Z-depth, Trauma-Squared shake, Quaternion SLERP, and RGBADepthPacking shadows', () => {
   const project = buildRetro25DDemoProject();
   const html = buildStarterHtml(project);
 
@@ -69,6 +69,10 @@ test('buildStarterHtml in 2.5D Parallax Cutouts mode builds 4-plane Z-depth stag
   assert.ok(html.includes('-6.0') || html.includes('-6,') || html.includes('bgPlane.position.set(0, 0, -6)'), 'Background plane must sit at Z=-6');
   assert.ok(html.includes('0.018'), 'Character cutout must include breathing scale micro-life');
   assert.ok(html.includes('new THREE.CatmullRomCurve3'), '2.5D stage must drive camera continuously with CatmullRomCurve3');
+  assert.ok(html.includes('getShake'), 'Starter HTML must include Trauma-Squared impact shake');
+  assert.ok(html.includes('slerpQuaternions'), 'Starter HTML must include gimbal-safe Quaternion SLERP');
+  assert.ok(html.includes('RGBADepthPacking'), 'Starter HTML must include RGBADepthPacking real 3D cast shadows');
+  assert.ok(html.includes('Math.atan2'), 'Starter HTML must include cylindrical Y-axis billboarding');
 });
 
 test('buildGlobalStylePrefix, GEMINI_AUTONOMOUS_DIRECTOR.md, and ASSET_MANIFEST_TEMPLATE.json close all 6 workflow gaps', () => {
@@ -127,16 +131,19 @@ test('HyperFrames package.json, setup_offline.sh, and render_and_mux.sh include 
   assert.ok(pipe.includes('hyperframes render index.html --gpu'));
 });
 
-test('evaluateHyperFramesPreflight detects WCAG contrast failures and timeline overlaps', () => {
-  const project = buildDemoProject();
+test('evaluateHyperFramesPreflight detects WCAG contrast, timeline overlaps, and <75% camera duty cycle', () => {
+  const project = buildRicksClipsDemoProject();
   const passing = evaluateHyperFramesPreflight(project);
+  assert.equal(passing.length, 6);
   assert.equal(passing.every((c) => c.passed), true);
 
   project.palette = { ...project.palette, bg: '#0f172a', text: '#1e293b' };
-  project.shots[1].start = 0.5; // overlaps S01 (0..2)
+  project.shots[1].start = 0.5; // overlaps S01
+  project.shots = project.shots.map((s) => ({ ...s, camera: 'Static Lock (Zero Camera Motion)', rigId: undefined }));
   const failing = evaluateHyperFramesPreflight(project);
   assert.equal(failing.find((c) => c.id === 'wcag-contrast')?.passed, false);
   assert.equal(failing.find((c) => c.id === 'blank-span-guard')?.passed, false);
+  assert.equal(failing.find((c) => c.id === 'camera-duty-cycle')?.passed, false);
 });
 
 test('buildStyleSpecMd escapes pipe characters and includes HyperFrames shader slugs', () => {
@@ -177,7 +184,7 @@ test('buildNewStoryPrompt calculates VO budget and adapts to Production Mode, So
   assert.ok(retroPrompt.includes('STRICTLY ZERO BACKGROUND MUSIC'));
 });
 
-test('buildPackZipEntries scaffolds 12 files for HyperFrames and 10 files for Standalone with full round-trip', async () => {
+test('buildPackZipEntries scaffolds 15 files for HyperFrames and 13 files for Standalone with full round-trip', async () => {
   const project = buildRetro25DDemoProject();
   project.renderTarget = 'hyperframes';
   project.airGapped = true;
@@ -186,12 +193,15 @@ test('buildPackZipEntries scaffolds 12 files for HyperFrames and 10 files for St
 
   const story = { ...DEFAULT_STORY_CONFIG, topic: 'Round Trip 2.5D Heist' };
   const hfEntries = buildPackZipEntries(project, story, new Uint8Array([1, 2, 3]));
-  assert.equal(hfEntries.length, 12);
+  assert.equal(hfEntries.length, 15);
   assert.ok(hfEntries.some((e) => e.name === 'index.html'));
   assert.ok(hfEntries.some((e) => e.name === 'package.json'));
   assert.ok(hfEntries.some((e) => e.name === 'scripts/setup_offline.sh'));
   assert.ok(hfEntries.some((e) => e.name === 'GEMINI_AUTONOMOUS_DIRECTOR.md'));
   assert.ok(hfEntries.some((e) => e.name === 'assets/ASSET_MANIFEST_TEMPLATE.json'));
+  assert.ok(hfEntries.some((e) => e.name === 'assets/CAMERA_RIGS_DSL.json'));
+  assert.ok(hfEntries.some((e) => e.name === 'scripts/render_25d_opencv.py'));
+  assert.ok(hfEntries.some((e) => e.name === 'scripts/batch_factory.sh'));
 
   const zipBytes = createZipBytes(hfEntries);
   const parsed = await parseStylePackZip(zipBytes);
@@ -207,9 +217,12 @@ test('buildPackZipEntries scaffolds 12 files for HyperFrames and 10 files for St
 
   project.renderTarget = 'standalone';
   const standaloneEntries = buildPackZipEntries(project, story, new Uint8Array([1, 2, 3]));
-  assert.equal(standaloneEntries.length, 10);
+  assert.equal(standaloneEntries.length, 13);
   assert.ok(standaloneEntries.some((e) => e.name === 'src/rea_3d_starter.html'));
   assert.ok(standaloneEntries.some((e) => e.name === 'GEMINI_AUTONOMOUS_DIRECTOR.md'));
+  assert.ok(standaloneEntries.some((e) => e.name === 'assets/CAMERA_RIGS_DSL.json'));
+  assert.ok(standaloneEntries.some((e) => e.name === 'scripts/render_25d_opencv.py'));
+  assert.ok(standaloneEntries.some((e) => e.name === 'scripts/batch_factory.sh'));
 });
 
 test('parseZipArchive handles Deflate (method 8) compressed ZIP archives', async () => {
