@@ -1,0 +1,629 @@
+{
+  "fps": 30,
+  "duration_s": 26.37,
+  "shots": [
+    {
+      "id": "S01",
+      "t": 0.0,
+      "mood": "day",
+      "note": "Low hero 3/4 medium on khaki soldier in outback wheatbelt, face at 38%, unlit 1932 sign",
+      "end": 3.06
+    },
+    {
+      "id": "S02",
+      "t": 3.06,
+      "mood": "day",
+      "note": "Two-beat comic reveal: tight low close-up on soldier, fast pull-out to towering 2m goofy emu",
+      "end": 5.11
+    },
+    {
+      "id": "S03",
+      "t": 5.11,
+      "mood": "dusk",
+      "note": "Wide establishing warm dusk wheatfield with swarm of emus, barn, windmill, unlit 20,000 EMUS sign",
+      "end": 8.67
+    },
+    {
+      "id": "S04",
+      "t": 8.67,
+      "mood": "cold",
+      "note": "Low hero shot of vintage truck with mounted Lewis gun and 10,000 ROUNDS ammo crates",
+      "end": 14.0
+    },
+    {
+      "id": "S05",
+      "t": 14.0,
+      "mood": "lamp",
+      "note": "Dramatic dust/smoke whip-punch: jammed gun clanks, emus sprint 50 km/h and split into guerrilla squads",
+      "end": 20.26
+    },
+    {
+      "id": "S06",
+      "t": 20.26,
+      "mood": "golden",
+      "note": "Golden sunset payoff: defeated soldier waves white flag, victorious emu beside BIRDS 1 - 0 HUMANS board",
+      "end": 26.37
+    }
+  ],
+  "beats": [
+    {
+      "t": 0.0,
+      "kind": "PUSH",
+      "dur": 0.63,
+      "amt": 0.14,
+      "word": "In"
+    },
+    {
+      "t": 1.125,
+      "kind": "ORBIT",
+      "dur": 0.7,
+      "amt": 18.0,
+      "word": "Australia"
+    },
+    {
+      "t": 2.266,
+      "kind": "PUNCH",
+      "dur": 0.22,
+      "amt": 0.14,
+      "word": "war."
+    },
+    {
+      "t": 2.86,
+      "kind": "MACRO",
+      "dur": 0.45,
+      "amt": 0.28,
+      "word": "On"
+    },
+    {
+      "t": 3.41,
+      "kind": "PULL",
+      "dur": 0.66,
+      "amt": -0.22,
+      "word": "giant"
+    },
+    {
+      "t": 3.985,
+      "kind": "SHAKE",
+      "dur": 0.35,
+      "amt": 0.003,
+      "word": "birds."
+    },
+    {
+      "t": 4.91,
+      "kind": "CRANE",
+      "dur": 0.7,
+      "amt": 0.25,
+      "word": "Twenty"
+    },
+    {
+      "t": 6.451,
+      "kind": "DOLLY",
+      "dur": 0.75,
+      "amt": 0.25,
+      "word": "emus"
+    },
+    {
+      "t": 7.322,
+      "kind": "PUSH",
+      "dur": 0.63,
+      "amt": 0.15,
+      "word": "eating"
+    },
+    {
+      "t": 7.995,
+      "kind": "ORBIT",
+      "dur": 0.7,
+      "amt": 20.0,
+      "word": "farms."
+    },
+    {
+      "t": 8.47,
+      "kind": "WHIP",
+      "dur": 0.28,
+      "amt": 25.0,
+      "word": "So"
+    },
+    {
+      "t": 9.504,
+      "kind": "PUSH",
+      "dur": 0.63,
+      "amt": 0.15,
+      "word": "soldiers"
+    },
+    {
+      "t": 10.326,
+      "kind": "DOLLY",
+      "dur": 0.75,
+      "amt": 0.24,
+      "word": "two"
+    },
+    {
+      "t": 11.361,
+      "kind": "MACRO",
+      "dur": 0.6,
+      "amt": 0.26,
+      "word": "ten"
+    },
+    {
+      "t": 12.67,
+      "kind": "ORBIT",
+      "dur": 0.65,
+      "amt": 16.0,
+      "word": "Easy"
+    },
+    {
+      "t": 13.8,
+      "kind": "PUNCH",
+      "dur": 0.22,
+      "amt": 0.18,
+      "word": "Wrong."
+    },
+    {
+      "t": 15.048,
+      "kind": "SHAKE",
+      "dur": 0.38,
+      "amt": 0.003,
+      "word": "jammed,"
+    },
+    {
+      "t": 15.902,
+      "kind": "WHIP",
+      "dur": 0.28,
+      "amt": -25.0,
+      "word": "sprinted"
+    },
+    {
+      "t": 16.469,
+      "kind": "DOLLY",
+      "dur": 0.72,
+      "amt": 0.28,
+      "word": "fifty"
+    },
+    {
+      "t": 18.335,
+      "kind": "CRANE",
+      "dur": 0.7,
+      "amt": 0.25,
+      "word": "split"
+    },
+    {
+      "t": 19.455,
+      "kind": "ORBIT",
+      "dur": 0.7,
+      "amt": 22.0,
+      "word": "squads."
+    },
+    {
+      "t": 20.06,
+      "kind": "PULL",
+      "dur": 0.75,
+      "amt": -0.18,
+      "word": "One"
+    },
+    {
+      "t": 21.68,
+      "kind": "PUSH",
+      "dur": 0.63,
+      "amt": 0.14,
+      "word": "gave"
+    },
+    {
+      "t": 22.46,
+      "kind": "TILT",
+      "dur": 0.63,
+      "amt": 14.0,
+      "word": "Final"
+    },
+    {
+      "t": 3.985,
+      "kind": "PUNCH",
+      "dur": 0.22,
+      "amt": 0.14,
+      "word": "Birds"
+    },
+    {
+      "t": 25.06,
+      "kind": "ORBIT",
+      "dur": 0.7,
+      "amt": 15.0,
+      "word": "zero."
+    }
+  ],
+  "words": [
+    [
+      "In",
+      0.0,
+      0.183
+    ],
+    [
+      "nineteen",
+      0.183,
+      0.743
+    ],
+    [
+      "thirty-two,",
+      0.743,
+      1.325
+    ],
+    [
+      "Australia",
+      1.325,
+      1.906
+    ],
+    [
+      "declared",
+      1.906,
+      2.466
+    ],
+    [
+      "war.",
+      2.466,
+      2.66
+    ],
+    [
+      "On",
+      3.06,
+      3.36
+    ],
+    [
+      "giant",
+      3.61,
+      4.185
+    ],
+    [
+      "birds.",
+      4.185,
+      4.76
+    ],
+    [
+      "Twenty",
+      5.11,
+      5.605
+    ],
+    [
+      "thousand",
+      5.605,
+      6.156
+    ],
+    [
+      "hungry",
+      6.156,
+      6.651
+    ],
+    [
+      "emus",
+      6.651,
+      7.09
+    ],
+    [
+      "were",
+      7.24,
+      7.522
+    ],
+    [
+      "eating",
+      7.522,
+      7.841
+    ],
+    [
+      "the",
+      7.841,
+      8.0
+    ],
+    [
+      "wheat",
+      8.0,
+      8.195
+    ],
+    [
+      "farms.",
+      8.195,
+      8.39
+    ],
+    [
+      "So",
+      8.67,
+      8.872
+    ],
+    [
+      "the",
+      8.872,
+      9.086
+    ],
+    [
+      "army",
+      9.086,
+      9.465
+    ],
+    [
+      "sent",
+      9.465,
+      9.704
+    ],
+    [
+      "soldiers",
+      9.704,
+      10.18
+    ],
+    [
+      "with",
+      10.33,
+      10.526
+    ],
+    [
+      "two",
+      10.526,
+      10.702
+    ],
+    [
+      "machine",
+      10.702,
+      11.189
+    ],
+    [
+      "guns",
+      11.189,
+      11.385
+    ],
+    [
+      "and",
+      11.385,
+      11.561
+    ],
+    [
+      "ten",
+      11.561,
+      11.737
+    ],
+    [
+      "thousand",
+      11.737,
+      12.128
+    ],
+    [
+      "bullets.",
+      12.128,
+      12.5
+    ],
+    [
+      "Easy",
+      12.87,
+      13.18
+    ],
+    [
+      "win,",
+      13.18,
+      13.355
+    ],
+    [
+      "right?",
+      13.355,
+      13.57
+    ],
+    [
+      "Wrong.",
+      14.0,
+      14.58
+    ],
+    [
+      "The",
+      14.87,
+      15.049
+    ],
+    [
+      "guns",
+      15.049,
+      15.248
+    ],
+    [
+      "jammed,",
+      15.248,
+      15.606
+    ],
+    [
+      "the",
+      15.606,
+      15.785
+    ],
+    [
+      "emus",
+      15.785,
+      16.102
+    ],
+    [
+      "sprinted",
+      16.102,
+      16.501
+    ],
+    [
+      "at",
+      16.501,
+      16.669
+    ],
+    [
+      "fifty",
+      16.669,
+      17.007
+    ],
+    [
+      "kilometers",
+      17.007,
+      17.682
+    ],
+    [
+      "an",
+      17.682,
+      17.851
+    ],
+    [
+      "hour,",
+      17.851,
+      18.05
+    ],
+    [
+      "and",
+      18.3,
+      18.535
+    ],
+    [
+      "split",
+      18.535,
+      18.823
+    ],
+    [
+      "into",
+      18.823,
+      19.239
+    ],
+    [
+      "tiny",
+      19.239,
+      19.655
+    ],
+    [
+      "squads.",
+      19.655,
+      19.97
+    ],
+    [
+      "One",
+      20.26,
+      20.517
+    ],
+    [
+      "month",
+      20.517,
+      20.708
+    ],
+    [
+      "later,",
+      20.708,
+      21.0
+    ],
+    [
+      "the",
+      21.19,
+      21.388
+    ],
+    [
+      "army",
+      21.388,
+      21.74
+    ],
+    [
+      "gave",
+      21.88,
+      22.161
+    ],
+    [
+      "up.",
+      22.161,
+      22.31
+    ],
+    [
+      "Final",
+      22.66,
+      22.945
+    ],
+    [
+      "score?",
+      22.945,
+      23.23
+    ],
+    [
+      "Birds",
+      23.56,
+      23.866
+    ],
+    [
+      "one,",
+      23.866,
+      24.28
+    ],
+    [
+      "humans",
+      24.58,
+      25.01
+    ],
+    [
+      "zero.",
+      25.26,
+      25.67
+    ]
+  ],
+  "accent_words": [
+    "birds",
+    "war",
+    "wrong",
+    "zero"
+  ],
+  "tags": [
+    {
+      "text": "1932",
+      "t": 0.743,
+      "note": "painted on wooden farm gate post"
+    },
+    {
+      "text": "20,000 EMUS",
+      "t": 5.11,
+      "note": "painted on wooden wheatbelt sign"
+    },
+    {
+      "text": "10,000 ROUNDS",
+      "t": 11.561,
+      "note": "stenciled on military ammo crate"
+    },
+    {
+      "text": "BIRDS 1 - 0 HUMANS",
+      "t": 4.185,
+      "note": "painted on wooden farm scoreboard"
+    }
+  ],
+  "sfx": [
+    {
+      "t": 2.466,
+      "kind": "war_horn",
+      "word": "war."
+    },
+    {
+      "t": 4.185,
+      "kind": "emu_squawk",
+      "word": "birds."
+    },
+    {
+      "t": 7.522,
+      "kind": "wheat_chomp",
+      "word": "eating"
+    },
+    {
+      "t": 11.189,
+      "kind": "bolt_cock",
+      "word": "guns"
+    },
+    {
+      "t": 14.0,
+      "kind": "record_scratch",
+      "word": "Wrong."
+    },
+    {
+      "t": 15.248,
+      "kind": "gun_jam_clank",
+      "word": "jammed,"
+    },
+    {
+      "t": 16.102,
+      "kind": "whoosh_sprint",
+      "word": "sprinted"
+    },
+    {
+      "t": 21.88,
+      "kind": "sad_trombone",
+      "word": "gave"
+    },
+    {
+      "t": 25.26,
+      "kind": "victory_ding",
+      "word": "zero."
+    }
+  ]
+}

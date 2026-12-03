@@ -58,6 +58,76 @@ export interface ImpactEvent {
 export const VIRAL_DUTY_CYCLE_TARGET = 75;
 export const RICKS_SHADOW_BUDGET_PCT = 23;
 
+export interface CinemaUpgradeRule {
+  id: string;
+  title: string;
+  flatMistake: string;
+  cinemaFix: string;
+  rigIds: CameraRigId[];
+}
+
+/**
+ * Concrete 5-rule Anti-Flat-Slideshow Cinema Standard derived from comparing flat 2D Ken Burns
+ * outputs against 3D orbital/crane/cutaway reference storytelling (Ancient Jar standard).
+ */
+export const ANCIENT_JAR_CINEMA_RULES: CinemaUpgradeRule[] = [
+  {
+    id: 'anti-flat-ken-burns',
+    title: 'Kill Flat 2–5% Ken Burns Slides',
+    flatMistake: 'Locked frontal camera doing a timid 2–3% zoom on a flat 2D card.',
+    cinemaFix: 'Drive >=20% parallax separation or decisive Z/altitude travel (1.0x -> 1.32x+ or 24mm low push).',
+    rigIds: ['low_angle_push', 'dolly_zoom', 'crash_zoom'],
+  },
+  {
+    id: 'crane-orbit-altitude',
+    title: '360° Hero Crane Orbits & Balcony Pull-Backs',
+    flatMistake: 'Every shot sits at the exact same eye-level horizon height.',
+    cinemaFix: 'Sweep camera altitude (-10deg -> -44deg crane pitch) around hero objects or crane back over wide crowds.',
+    rigIds: ['orbital_hero', 'parallax_truck'],
+  },
+  {
+    id: 'foreground-depth-gates',
+    title: 'Foreground Depth-Gate Occlusion (Z = +1.8)',
+    flatMistake: 'Empty open air between the lens and the character on every shot.',
+    cinemaFix: 'Place blurred wooden gate bars, jar shoulders, or porch posts IN FRONT of the moving subject.',
+    rigIds: ['foreground_wipe', 'rack_focus'],
+  },
+  {
+    id: 'reflection-match-cut',
+    title: 'Reflection & Pupil Match-Cut Portals',
+    flatMistake: 'Disconnected hard cuts jumping abruptly between unrelated rooms.',
+    cinemaFix: 'Dive through a circular wine-cup reflection, eye pupil, or porthole iris to bridge worlds cleanly.',
+    rigIds: ['match_cut_iris', 'portal_flythrough'],
+  },
+  {
+    id: 'xray-cutaway-trauma',
+    title: 'X-Ray Top-Down Cutaways & Collapse Shake',
+    flatMistake: 'Showing only exterior talking shots with zero mechanical reveal or physical impact.',
+    cinemaFix: 'Drop -90deg inside mechanisms (pendulums/gears) or split-horizon strata with Trauma^2 impact shake.',
+    rigIds: ['top_down_crane', 'dutch_tilt'],
+  },
+];
+
+export interface ShotChoreographyChange {
+  id: string;
+  start: number;
+  end: number;
+  fromCamera: string;
+  toCamera: string;
+  toRigId: CameraRigId;
+  toRigShortName: string;
+  addedShake: boolean;
+  changed: boolean;
+}
+
+export interface ChoreographDiffSummary {
+  beforeDutyPct: number;
+  afterDutyPct: number;
+  changedCount: number;
+  totalShots: number;
+  changes: ShotChoreographyChange[];
+}
+
 export const CAMERA_RIGS: CameraRigSpec[] = [
   {
     id: 'dolly_zoom',
@@ -566,9 +636,12 @@ export function evaluateCameraRig(
       motionBlurPx = Math.round(Math.sin(Math.PI * u) ** 2 * 20);
       break;
     case 'orbital_hero':
-      yawDeg = -65 + 130 * u;
-      camX = Math.sin((yawDeg * Math.PI) / 180) * 2.2;
-      camZ = 4.6 + Math.cos((yawDeg * Math.PI) / 180) * 0.6;
+      yawDeg = -72 + 144 * u;
+      pitchDeg = -10 - 34 * Math.sin(Math.PI * u); // Crane high looking down over hero object, then dive back down!
+      camX = Math.sin((yawDeg * Math.PI) / 180) * 2.4;
+      camY = -0.35 + 1.25 * Math.sin(Math.PI * u);
+      camZ = 4.5 + Math.cos((yawDeg * Math.PI) / 180) * 0.7;
+      bgScale = 1.04 + 0.14 * Math.sin(Math.PI * u);
       break;
     case 'foreground_wipe':
       camX = -1.6 + 3.2 * s;
@@ -723,18 +796,57 @@ export function autoChoreographShots(
   styleKey: StylePresetKey
 ): ShotItem[] {
   const paletteByStyle: Record<StylePresetKey, CameraRigId[]> = {
-    rick: ['low_angle_push', 'foreground_wipe', 'orbital_hero', 'dutch_tilt', 'portal_flythrough', 'rack_focus'],
-    zelva: ['low_angle_push', 'crash_zoom', 'parallax_truck', 'handheld_breath', 'dutch_tilt', 'dolly_zoom'],
-    vox: ['stepped_map_tilt', 'top_down_crane', 'rack_focus', 'parallax_truck', 'match_cut_iris'],
-    zack: ['crash_zoom', 'orbital_hero', 'portal_flythrough', 'bullet_time_orbit', 'dolly_zoom'],
-    fern: ['isometric_glide', 'dolly_zoom', 'low_angle_push', 'rack_focus', 'handheld_breath'],
-    pixel: ['whip_pan', 'bullet_time_orbit', 'crash_zoom', 'orbital_hero'],
-    roblox: ['orbital_hero', 'crash_zoom', 'foreground_wipe', 'low_angle_push'],
+    rick: [
+      'low_angle_push',
+      'rack_focus',
+      'orbital_hero',
+      'dutch_tilt',
+      'foreground_wipe',
+      'match_cut_iris',
+      'top_down_crane',
+      'portal_flythrough',
+    ],
+    zelva: [
+      'low_angle_push',
+      'crash_zoom',
+      'foreground_wipe',
+      'parallax_truck',
+      'dutch_tilt',
+      'top_down_crane',
+      'dolly_zoom',
+      'handheld_breath',
+    ],
+    vox: [
+      'stepped_map_tilt',
+      'top_down_crane',
+      'rack_focus',
+      'parallax_truck',
+      'match_cut_iris',
+      'orbital_hero',
+    ],
+    zack: [
+      'low_angle_push',
+      'orbital_hero',
+      'top_down_crane',
+      'portal_flythrough',
+      'bullet_time_orbit',
+      'crash_zoom',
+      'dolly_zoom',
+    ],
+    fern: [
+      'isometric_glide',
+      'dolly_zoom',
+      'low_angle_push',
+      'foreground_wipe',
+      'rack_focus',
+      'top_down_crane',
+    ],
+    pixel: ['whip_pan', 'bullet_time_orbit', 'crash_zoom', 'orbital_hero', 'match_cut_iris'],
+    roblox: ['orbital_hero', 'crash_zoom', 'foreground_wipe', 'low_angle_push', 'dutch_tilt'],
   };
   const sequence = paletteByStyle[styleKey] || paletteByStyle.rick;
 
   return shots.map((shot, idx) => {
-    // Allow 1 purposeful rack-focus / breathing hold every 4th shot (~75-85% duty cycle)
     const rigId = sequence[idx % sequence.length];
     const rig = getCameraRigById(rigId);
     const shouldShake = rigId === 'dutch_tilt' || rigId === 'crash_zoom';
@@ -745,6 +857,52 @@ export function autoChoreographShots(
       impactShake: shot.impactShake ?? shouldShake,
     };
   });
+}
+
+/**
+ * Pure Before -> After diff summary for visualizing exactly what Auto-Choreograph upgraded
+ * on every shot in the timeline.
+ */
+export function computeChoreographDiff(
+  before: ShotItem[],
+  after: ShotItem[]
+): ChoreographDiffSummary {
+  const beforeDuty = computeCameraDutyCycle(before);
+  const afterDuty = computeCameraDutyCycle(after);
+
+  const changes: ShotChoreographyChange[] = after.map((nextShot, idx) => {
+    const prevShot = before[idx];
+    const toRigId =
+      nextShot.rigId || inferRigIdFromCameraString(nextShot.camera, nextShot.transition);
+    const toRig = getCameraRigById(toRigId);
+    const fromCamera = prevShot ? prevShot.camera : 'Unassigned';
+    const prevRigId = prevShot
+      ? prevShot.rigId || inferRigIdFromCameraString(prevShot.camera, prevShot.transition)
+      : undefined;
+    const addedShake = Boolean(nextShot.impactShake) && !Boolean(prevShot?.impactShake);
+    const changed =
+      !prevShot || prevRigId !== toRigId || prevShot.camera !== nextShot.camera || addedShake;
+
+    return {
+      id: nextShot.id,
+      start: nextShot.start,
+      end: nextShot.end,
+      fromCamera,
+      toCamera: nextShot.camera,
+      toRigId,
+      toRigShortName: toRig.shortName,
+      addedShake,
+      changed,
+    };
+  });
+
+  return {
+    beforeDutyPct: beforeDuty.dutyCyclePct,
+    afterDutyPct: afterDuty.dutyCyclePct,
+    changedCount: changes.filter((c) => c.changed).length,
+    totalShots: after.length,
+    changes,
+  };
 }
 
 /**

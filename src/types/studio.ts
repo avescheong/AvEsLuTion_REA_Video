@@ -7,6 +7,7 @@ export type SoundGrammarSelection = 'auto' | SoundGrammar;
 export type ContinuityModeKey = 'spline_momentum' | 'whip_portal' | 'orbital_eyetrace';
 export type StepId = 'analyze' | 'camera' | 'pack' | 'story';
 export type RenderTarget = 'hyperframes' | 'standalone';
+export type SkillEngineTarget = 'v43_chibi' | 'inkbeat_3d_dual';
 export type CameraRigId =
   | 'dolly_zoom'
   | 'whip_pan'
@@ -37,7 +38,7 @@ export type ExportFileKey =
   | 'pipelineSh'
   | 'hyperframesPkg'
   | 'offlineSetupSh';
-export type PackSubtabId = 'files' | 'sheet' | 'shots';
+export type PackSubtabId = 'files' | 'skill' | 'sheet' | 'shots';
 
 export const HYPERFRAMES_VERSION = '0.10.4';
 export const HYPERFRAMES_MIN_NODE = '22.19.0';

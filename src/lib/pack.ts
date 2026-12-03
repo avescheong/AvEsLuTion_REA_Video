@@ -203,7 +203,7 @@ export function buildStyleSpecMd(project: StudioProject): string {
 `
     : '';
 
-  return `# STYLE_SPEC: ${preset.name} (AvEsLuTion — REA Video)
+  return `# STYLE_SPEC: ${preset.name} (AvEsLuTion REA Studio)
 - **Reference File:** \`${project.fileName}\`
 - **Production Mode:** ${prodMode.name} (\`${prodMode.key}\`)
 - **Sound Grammar:** ${soundGrammar.name} (\`${soundGrammar.key}\`)
@@ -256,7 +256,7 @@ export function buildGeminiAutonomousDirectorMd(
   const recipeList = SCENE_RECIPES.map((r, i) => `${i + 1}. ${r}`).join('\n');
 
   return `# GEMINI AUTONOMOUS DIRECTOR — 4-Phase Style-Locked Video Pipeline
-I have attached my AvEsLuTion — REA Video style pack containing \`spec/STYLE_SPEC.md\`, \`VIDEO.md\`, \`assets/ASSET_MANIFEST_TEMPLATE.json\`, \`refs/sheets/storyboard_contact_sheet.png\`, and \`refs/timeline.json\`.
+I have attached my AvEsLuTion REA Studio style pack containing \`spec/STYLE_SPEC.md\`, \`VIDEO.md\`, \`assets/ASSET_MANIFEST_TEMPLATE.json\`, \`refs/sheets/storyboard_contact_sheet.png\`, and \`refs/timeline.json\`.
 
 ## MISSION: AUTONOMOUS STYLE-LOCKED STORY, CHARACTER, SCENE & VIDEO PRODUCTION
 You are my autonomous 2.5D/3D Animation Director. Your core law: **"Copy the grammar, never the video."** Replicate the attached reference's **visual style, editing grammar, camera continuity, and sound design 1-of-1** for my new topic below.
@@ -318,7 +318,12 @@ Once approved, generate assets (or output copy-ready prompts) in strict **batche
 Once assets are ready:
 1. Chroma-key \`#00FF00\` cutouts into clean transparent RGBA PNGs (zero green fringe).
 2. Assemble in deterministic Three.js / ${isHf ? `HyperFrames v${HYPERFRAMES_VERSION} (\`data-no-timeline\` + \`window.__hyperframes.registerFrameSource\`)` : 'Playwright HTML (`window.__renderFrame(t)`)'} using **${prodMode.zDepthSpec}**.
-3. **Eliminate the Frozen Feel**: apply subtle breathing scale (\`1 + 0.018 * sin(t * 2.2)\`), weight sway (\`sin(t * 1.4) * 0.03\`), and continuous \`THREE.CatmullRomCurve3(..., 'centripetal')\` camera motion with **C1 momentum carryover** across every cut.
+3. **Eliminate the Frozen Flat Slideshow Feel (5 Mandatory Cinema Camera Rules)**:
+   - NEVER use timid 2–5% frontal Ken Burns zooms; drive \`>=20%\` parallax separation or decisive Z/altitude travel on every active shot.
+   - Use **360° Crane Orbits & Balcony Pull-Backs** (\`pitch -10° -> -44°\`) over hero objects and wide crowds.
+   - Use **Foreground Depth-Gate Occlusion** (\`Z = +1.8\` blurred wooden gate bars, pillars, or foreground shoulders passing IN FRONT of moving subjects).
+   - Bridge major scene changes with **Circular Reflection / Eye-Pupil Match-Cut Portals** instead of disconnected hard cuts.
+   - Include at least one **X-Ray Top-Down Cutaway (\`-90°\`)** or **Underground Strata Cross-Section** paired with stateless \`Trauma²\` collapse camera shake.
 4. Sync cuts to word-level VO timestamps, mix audio strictly following **${soundGrammar.name}**, overlay style-matched captions, and run QA (\`${isHf ? 'npx hyperframes check && npx hyperframes snapshot && npx hyperframes render --gpu' : '2 fps Playwright contact sheet QA -> FFmpeg MP4'}\`).
 `;
 }
@@ -719,20 +724,26 @@ charGroup.add(charCutout);
 charGroup.position.set(-0.3, -0.1, 0.0);
 scene.add(charGroup);
 
-// Blurred near-plane foreground occluder (Ricks Clips boardwalk post / trough at Z=+1.5)
-const fgOccluder = new THREE.Mesh(
-  new THREE.PlaneGeometry(1.5, 5.2),
-  new THREE.MeshStandardMaterial({ color: '#05070c', roughness: 0.95 })
-);
-fgOccluder.position.set(-2.6, -0.4, 1.5);
+// Multi-bar blurred foreground depth-gate occluder (Ancient Jar wooden gate bars / boardwalk posts at Z=+1.5)
+const fgOccluder = new THREE.Group();
+for (let b = -1; b <= 1; b++) {
+  const bar = new THREE.Mesh(
+    new THREE.BoxGeometry(0.32, 6.2, 0.25),
+    new THREE.MeshStandardMaterial({ color: '#0b090c', roughness: 0.92 })
+  );
+  bar.position.set(b * 2.15, 0.2, 1.5);
+  fgOccluder.add(bar);
+}
 scene.add(fgOccluder);
 
-// Continuous Centripetal CatmullRomCurve3 2.5D/Hybrid Parallax Camera (zero frozen feel across cuts)
-const waypoints = (SHOTS.length >= 2 ? SHOTS : [{ camera: 'Dolly-In' }, { camera: 'Truck Right' }]).map((s, i) => {
-  const dir = i % 2 === 0 ? -0.9 : 0.9;
-  const z = s.camera.includes('Dolly-In') || s.camera.includes('Crash') ? 4.4 : s.camera.includes('Dolly-Out') ? 6.8 : 5.6;
-  const x = s.camera.includes('Truck') || s.camera.includes('Foreground') ? dir * 1.45 : dir * 0.55;
-  return new THREE.Vector3(x, 0.35 + (i % 3) * 0.14, z);
+// Continuous Centripetal CatmullRomCurve3 2.5D/Hybrid Cinema Camera (crane altitude + deep Z travel, never flat 2% slides)
+const waypoints = (SHOTS.length >= 2 ? SHOTS : [{ camera: 'Low-Angle Power Push' }, { camera: 'Orbit / Arc 35deg' }]).map((s, i) => {
+  const dir = i % 2 === 0 ? -1.0 : 1.0;
+  const c = (s.camera || '').toLowerCase();
+  const z = c.includes('dolly-in') || c.includes('crash') || c.includes('low-angle') ? 3.6 : c.includes('dolly-out') || c.includes('truck') ? 7.0 : 5.4;
+  const x = c.includes('truck') || c.includes('foreground') || c.includes('orbit') ? dir * 2.1 : dir * 0.75;
+  const y = c.includes('top-down') || c.includes('orbit') ? 2.65 : c.includes('low-angle') ? 0.18 : 0.65 + (i % 3) * 0.28;
+  return new THREE.Vector3(x, y, z);
 });
 const camCurve = new THREE.CatmullRomCurve3(waypoints, false, 'centripetal');
 camCurve.arcLengthDivisions = 1000;
@@ -1076,7 +1087,7 @@ Once I reply "Approved" (or attach the VO audio/transcript), lock all shot timin
     ? '`index.html` (HyperFrames v' + HYPERFRAMES_VERSION + ' composition), `GEMINI_AUTONOMOUS_DIRECTOR.md`, `assets/ASSET_MANIFEST_TEMPLATE.json`, `package.json`, `scripts/setup_offline.sh`, `scripts/render_and_mux.sh`, `spec/STYLE_SPEC.md`, `VIDEO.md`, `refs/sheets/storyboard_contact_sheet.png`, and `refs/timeline.json`'
     : '`GEMINI_AUTONOMOUS_DIRECTOR.md`, `assets/ASSET_MANIFEST_TEMPLATE.json`, `spec/STYLE_SPEC.md`, `VIDEO.md`, `refs/sheets/storyboard_contact_sheet.png`, `refs/timeline.json`, and `src/rea_3d_starter.html`';
 
-  return `I have attached my AvEsLuTion REA Video style pack (\`rea_style_pack.zip\`, containing ${packContentsDesc}).
+  return `I have attached my AvEsLuTion REA Studio style pack (\`rea_style_pack.zip\`, containing ${packContentsDesc}).
 
 ## OBJECTIVE: NEW STORY IN 1-OF-1 LOCKED REFERENCE STYLE
 Create a **brand-new video** on the topic below while keeping the visual look, lighting, pacing, camera language, and sound grammar **1-of-1 identical** to \`${project.fileName}\`. Replace 100% of the reference story — keep 100% of the visual & editing DNA.
@@ -1105,9 +1116,10 @@ ${notes ? `- **Approved VO / Story Beats / Facts:** ${notes}\n` : ''}
 
 ${productionBlock}
 
-## 4. CINEMA CAMERA CHOREOGRAPHY & 100x OFFLINE FACTORY RULES (GATE 2)
+## 4. CINEMA CAMERA CHOREOGRAPHY & ANTI-FLAT-SLIDESHOW LAWS (GATE 2)
+- **Anti-Flat-Slideshow Rule:** Strictly FORBID timid 2–5% frontal Ken Burns slides. Every shot must deliver real 3D spatial depth: combine **360° hero crane orbits** (\`-10° -> -44°\` pitch), **foreground depth-gate occlusion** (blurred wooden bars, arches, or foreground shoulders at \`Z = +1.8\` in front of moving subjects), **circular reflection / pupil match-cut portals**, and **X-ray \`-90°\` top-down cutaways or underground strata cross-sections** with stateless Trauma² shake.
 - **Camera Duty Cycle Target:** Keep camera moving >= ${VIRAL_DUTY_CYCLE_TARGET}% of runtime (currently ${computeCameraDutyCycle(project.shots).dutyCyclePct}% in \`assets/CAMERA_RIGS_DSL.json\`). Sync movement beats to exact spoken words (WhisperX / Silero VAD forced alignment).
-- **2.5D/3D Craft Locks (Ricks Clips Standard):** Hold ~${RICKS_SHADOW_BUDGET_PCT}% warm-gray directional shadow budget (avoid muddy global bloom haze); use cylindrical Y-axis billboarding (\`atan2(dx, dz)\`) + \`customDepthMaterial\` (\`RGBADepthPacking\`) + \`alphaTest: 0.5\`; swap multi-angle 2D sprites past 45° orbit; prevent 2D-in-3D "ice skating" by matching 1s pose cadence during fast orbits; use \`Quaternion.slerpQuaternions\` on crane orbits and stateless Trauma-Squared shake (\`shake = trauma²\`) on slapstick impacts.
+- **2.5D/3D Craft Locks:** Hold ~${RICKS_SHADOW_BUDGET_PCT}% warm-gray directional shadow budget (avoid muddy global bloom haze); use cylindrical Y-axis billboarding (\`atan2(dx, dz)\`) + \`customDepthMaterial\` (\`RGBADepthPacking\`) + \`alphaTest: 0.5\`; swap multi-angle 2D sprites past 45° orbit; prevent 2D-in-3D "ice skating" by matching 1s pose cadence during fast orbits; use \`Quaternion.slerpQuaternions\` on crane orbits and stateless Trauma-Squared shake (\`shake = trauma²\`) on impact beats.
 - **Offline Render Engine Options (11.5x faster than MoviePy):** Use \`index.html\` (HyperFrames Chromium \`seek(t)\`), \`scripts/render_25d_opencv.py\` (OpenCV 4.11 + NumPy + FFmpeg pipe), or \`scripts/batch_factory.sh\` (parallel chunked batching + zero-re-encode \`ffmpeg -f concat -c copy\` + 2-pass \`-14 LUFS / -1.0 dBTP\` linear \`loudnorm\`).
 - **Scene Continuity:** ${cont.name}
 - **3D Engine & Assets:** ${story.engine}

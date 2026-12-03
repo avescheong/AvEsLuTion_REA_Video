@@ -31,7 +31,7 @@ export function Header({
           type="button"
           onClick={() => onSelectStep('analyze')}
           className="flex shrink-0 items-center gap-2 whitespace-nowrap text-left sm:gap-2.5"
-          aria-label="AvEsLuTion REA Video home"
+          aria-label="AvEsLuTion REA Studio home"
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -53,8 +53,8 @@ export function Header({
             />
           </svg>
           <span className="text-sm font-extrabold tracking-tight text-slate-900 sm:text-[15px] dark:text-slate-100">
-            <span className="hidden sm:inline">AvEsLuTion </span>
-            <span className="font-semibold text-blue-600 dark:text-blue-400">REA</span>
+            <span className="hidden md:inline">AvEsLuTion </span>
+            <span className="font-bold text-blue-600 dark:text-blue-400">REA Studio</span>
           </span>
         </button>
 

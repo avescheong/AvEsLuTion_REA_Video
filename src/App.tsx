@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Moon, RotateCcw, Sun } from 'lucide-react';
+import { HelpCircle, Moon, RotateCcw, Sun, X } from 'lucide-react';
 import {
   CAMERA_MOVES,
   CachedFrameMetric,
@@ -8,11 +8,13 @@ import {
   ExportFileKey,
   PaletteColors,
   ShotItem,
+  SkillEngineTarget,
   StepId,
   StoryConfig,
   StudioProject,
 } from './types/studio';
 import {
+  buildAncientJarDemoProject,
   buildDemoCachedFrames,
   buildDemoProject,
   buildRetro25DDemoProject,
@@ -43,9 +45,17 @@ import {
 } from './lib/pack';
 import {
   autoChoreographShots,
+  ChoreographDiffSummary,
   computeCameraDutyCycle,
+  computeChoreographDiff,
   getCameraRigById,
 } from './lib/cameraRigs';
+import {
+  compileSkillPack,
+  createSkillPackZipBlob,
+} from './lib/skillPackBuilder';
+import { ENGINE_V43_TEMPLATES } from './lib/skillTemplateRegistry';
+import { INKBEAT_DUAL_TEMPLATES } from './lib/inkbeatTemplateRegistry';
 import { renderContactSheetBlob } from './lib/contactSheet';
 import { runOfflineVideoForensics } from './lib/videoAnalyzer';
 import { Header } from './components/Header';
@@ -53,6 +63,26 @@ import { AnalyzeStep } from './components/AnalyzeStep';
 import { CameraLabStep } from './components/CameraLabStep';
 import { PackStep } from './components/PackStep';
 import { StoryStep } from './components/StoryStep';
+import { HelpGuideModal } from './components/HelpGuideModal';
+
+const STEP_TIPS: Record<StepId, { label: string; tip: string }> = {
+  analyze: {
+    label: 'Step 01 · Analyze',
+    tip: 'Drop any reference video and click Run Offline Forensics — or try "Ancient Jar 3D Demo" to inspect a complete 8-shot cinema setup.',
+  },
+  camera: {
+    label: 'Step 02 · Camera Lab',
+    tip: 'Click "Auto-Choreograph Timeline" to automatically upgrade flat shots and watch the Full Timeline Movie play through every camera rig.',
+  },
+  pack: {
+    label: 'Step 03 · Export Pack',
+    tip: 'Review your storyboard table, check the green Preflight Gate, then download either a HyperFrames project ZIP or a 14-engine Runnable Skill Pack.',
+  },
+  story: {
+    label: 'Step 04 · Story Factory',
+    tip: 'Enter a brand-new topic to generate a 2-gate AI director prompt locked 1-of-1 to your extracted palette, pacing, and cinema camera rules.',
+  },
+};
 
 function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -92,6 +122,11 @@ export default function App() {
   const [isExporting, setIsExporting] = useState(false);
   const [previewTime, setPreviewTime] = useState(0);
   const [isPreviewPlaying, setIsPreviewPlaying] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [showStepTip, setShowStepTip] = useState(true);
+  const [lastChoreographDiff, setLastChoreographDiff] =
+    useState<ChoreographDiffSummary | null>(null);
+  const [choreographTick, setChoreographTick] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
@@ -142,7 +177,7 @@ export default function App() {
     return () => cancelAnimationFrame(rafId);
   }, [videoUrl, isPreviewPlaying, activeStep, project.duration]);
 
-  // Keyboard shortcuts: 1/2/3/4 step switch when not typing in an input
+  // Keyboard shortcuts: 1/2/3/4 step switch & ? help modal when not typing in an input
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
@@ -152,6 +187,7 @@ export default function App() {
       else if (e.key === '2') setActiveStep('camera');
       else if (e.key === '3') setActiveStep('pack');
       else if (e.key === '4') setActiveStep('story');
+      else if (e.key === '?') setHelpOpen((prev) => !prev);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -320,6 +356,35 @@ export default function App() {
     showToast('Loaded Ricks Clips camera study demo');
   }, [videoUrl, showToast]);
 
+  const handleLoadAncientJarDemo = useCallback(
+    (jumpToCamera = false) => {
+      if (videoUrl) URL.revokeObjectURL(videoUrl);
+      setVideoFile(null);
+      setVideoUrl(null);
+      setPreviewTime(0);
+      setIsPreviewPlaying(false);
+      setCachedFrames([]);
+      setLastChoreographDiff(null);
+      const demo = buildAncientJarDemoProject();
+      const duty = computeCameraDutyCycle(demo.shots);
+      setProject(demo);
+      setStory((prev) => ({
+        ...prev,
+        topic: 'The Ancient Bronze Jar That Warned an Empire Before the Earthquake Hit',
+        aspect: '16:9|1920x1080',
+      }));
+      setStatusMessage(
+        `Loaded Ancient Jar 3D Cinema demo (${demo.shots.length} shots · ${duty.dutyCyclePct}% camera motion · 360° crane orbit, gate bars, X-ray cutaway).`
+      );
+      if (jumpToCamera) {
+        setActiveStep('camera');
+        setChoreographTick((t) => t + 1);
+      }
+      showToast('Loaded Ancient Jar 3D Cinema demo');
+    },
+    [videoUrl, showToast]
+  );
+
   const handleApplyRigToShot = useCallback(
     (shotIndex: number, rigId: CameraRigId, impactShake: boolean) => {
       const rig = getCameraRigById(rigId);
@@ -348,9 +413,12 @@ export default function App() {
       const styleKey =
         prev.stylePreset === 'auto' ? prev.detectedStyleKey : prev.stylePreset;
       const upgraded = autoChoreographShots(prev.shots, styleKey);
+      const diff = computeChoreographDiff(prev.shots, upgraded);
+      setLastChoreographDiff(diff);
+      setChoreographTick((t) => t + 1);
       return { ...prev, shots: upgraded };
     });
-    showToast('Auto-choreographed timeline to ≥75% active camera motion!');
+    showToast('Auto-choreographed timeline! Playing Full Timeline Movie now.');
   }, [showToast]);
 
   const handleResetWorkspace = useCallback(() => {
@@ -519,6 +587,49 @@ export default function App() {
     }
   }, [project, story, showToast]);
 
+  const handleDownloadSkillPack = useCallback(
+    async (customSlug?: string, engineTarget: SkillEngineTarget = 'v43_chibi') => {
+      if (project.shots.length === 0) {
+        showToast('Add at least one shot before minting a Runnable Skill Pack.');
+        return;
+      }
+      setIsExporting(true);
+      try {
+        const templates =
+          engineTarget === 'inkbeat_3d_dual'
+            ? INKBEAT_DUAL_TEMPLATES
+            : ENGINE_V43_TEMPLATES;
+        const compiled = await compileSkillPack(
+          project,
+          story,
+          templates,
+          customSlug,
+          engineTarget
+        );
+        if (!compiled.allPassed) {
+          const failed = compiled.preflight
+            .filter((c) => !c.passed)
+            .map((c) => c.label)
+            .join(', ');
+          showToast(`Skill Pack blocked by Preflight Gate: ${failed}`);
+          return;
+        }
+        const blob = createSkillPackZipBlob(compiled);
+        downloadBlob(blob, compiled.zipFileName);
+        showToast(
+          engineTarget === 'inkbeat_3d_dual'
+            ? `Minted ${compiled.zipFileName} (${compiled.files.length} files · Inkbeat 3D Dual R3F + Python · SHA-256 verified)`
+            : `Minted ${compiled.zipFileName} (${compiled.files.length} files · 14 Python engines · SHA-256 verified)`
+        );
+      } catch {
+        showToast('Failed to compile Runnable Skill Pack ZIP.');
+      } finally {
+        setIsExporting(false);
+      }
+    },
+    [project, story, showToast]
+  );
+
   const handleDownloadSingleFile = useCallback(
     (key: ExportFileKey) => {
       const files = getExportFiles(project, story);
@@ -611,7 +722,19 @@ export default function App() {
           <div className="flex items-center gap-3">
             <button
               type="button"
+              data-testid="open-help-guide"
+              onClick={() => setHelpOpen(true)}
+              title="Open the interactive Quick Start, Button Cheat-Sheet, and Ancient Jar Cinema Guide (Shortcut: ?)"
+              className="inline-flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-700 transition-colors hover:border-blue-400 hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/50 dark:text-blue-300"
+            >
+              <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Help &amp; Guide</span>
+            </button>
+
+            <button
+              type="button"
               onClick={handleResetWorkspace}
+              title="Clear local edits and restore the default studio demo"
               className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
             >
               <RotateCcw className="h-3 w-3" aria-hidden="true" />
@@ -655,6 +778,38 @@ export default function App() {
       </div>
 
       <main className="mx-auto max-w-[1280px] px-4 py-6 pb-16 sm:px-6">
+        {/* Compact Dismissible Contextual Step Tip Bar */}
+        {showStepTip && (
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs text-slate-600 dark:border-slate-800 dark:bg-[#111726] dark:text-slate-300">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-[11px] font-bold text-blue-600 dark:text-blue-400">
+                {STEP_TIPS[activeStep].label}
+              </span>
+              <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
+                |
+              </span>
+              <span>{STEP_TIPS[activeStep].tip}</span>
+            </div>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setHelpOpen(true)}
+                className="shrink-0 font-semibold text-blue-600 hover:underline dark:text-blue-400"
+              >
+                Button Guide (?)
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowStepTip(false)}
+                aria-label="Hide step tip"
+                className="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
+
         {activeStep === 'analyze' && (
           <AnalyzeStep
             project={project}
@@ -673,6 +828,7 @@ export default function App() {
             onLoadDemo={handleLoadDemo}
             onLoadRetroDemo={handleLoadRetroDemo}
             onLoadRicksDemo={handleLoadRicksDemo}
+            onLoadAncientJarDemo={() => handleLoadAncientJarDemo(false)}
             onUpdateProject={(patch) => setProject((p) => ({ ...p, ...patch }))}
             onCutThresholdChange={handleCutThresholdChange}
             onPaletteChange={handlePaletteChange}
@@ -689,6 +845,9 @@ export default function App() {
         {activeStep === 'camera' && (
           <CameraLabStep
             project={project}
+            lastChoreographDiff={lastChoreographDiff}
+            choreographTick={choreographTick}
+            onDismissDiff={() => setLastChoreographDiff(null)}
             onApplyRigToShot={handleApplyRigToShot}
             onAutoChoreograph={handleAutoChoreograph}
             onCopyText={copyText}
@@ -701,6 +860,7 @@ export default function App() {
             story={story}
             onUpdateProject={(patch) => setProject((p) => ({ ...p, ...patch }))}
             onDownloadZip={handleDownloadZip}
+            onDownloadSkillPack={handleDownloadSkillPack}
             onDownloadSingleFile={handleDownloadSingleFile}
             onCopyText={copyText}
             onDownloadSheetPng={handleDownloadSheetPng}
@@ -738,6 +898,14 @@ export default function App() {
           />
         )}
       </main>
+
+      <HelpGuideModal
+        isOpen={helpOpen}
+        activeStep={activeStep}
+        onClose={() => setHelpOpen(false)}
+        onSelectStep={setActiveStep}
+        onTryAncientJar={() => handleLoadAncientJarDemo(true)}
+      />
 
       {/* Accessible toast notification */}
       {toast && (
