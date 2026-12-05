@@ -1,5 +1,6 @@
 import {
   CachedFrameMetric,
+  CameraRigId,
   DeltaPoint,
   OpticalFlowVector,
   PaletteColors,
@@ -295,7 +296,7 @@ export function estimateCameraFlow(
   h: number
 ): OpticalFlowVector {
   const bs = 8;
-  const sr = 6;
+  const sr = 8;
   const pts: Array<{ x: number; y: number; u: number; v: number }> = [];
 
   for (let by = bs * 2; by < h - bs * 2; by += bs * 2) {
@@ -322,7 +323,8 @@ export function estimateCameraFlow(
           }
         }
       }
-      if (baseSad > 120) {
+      // Lower threshold (65) captures smooth cel-shaded/3D toon motion without false noise
+      if (baseSad > 65) {
         pts.push({ x: bx - w / 2, y: by - h / 2, u: bestDx, v: bestDy });
       }
     }
@@ -351,6 +353,8 @@ export function classifyCameraFromFlow(flows: OpticalFlowVector[]): string {
   const avgTx = flows.reduce((a, f) => a + f.tx, 0) / flows.length;
   const avgTy = flows.reduce((a, f) => a + f.ty, 0) / flows.length;
   const avgDiv = flows.reduce((a, f) => a + f.div, 0) / flows.length;
+  const avgMag = flows.reduce((a, f) => a + f.mag, 0) / flows.length;
+  const maxAbsTx = flows.reduce((m, f) => Math.max(m, Math.abs(f.tx)), 0);
 
   let jitter = 0;
   for (let i = 1; i < flows.length - 1; i++) {
@@ -361,16 +365,56 @@ export function classifyCameraFromFlow(flows: OpticalFlowVector[]): string {
   }
   const avgJitter = jitter / Math.max(1, flows.length - 2);
 
+  // Fast snap zoom / crash push
+  if (avgDiv > 0.065) return 'Crash Zoom (snap)';
+  // Combined lateral + zoom divergence indicates a 3D orbital/arc camera move
+  if (Math.abs(avgTx) >= 1.1 && Math.abs(avgDiv) >= 0.012) {
+    return 'Orbit / Arc 35deg';
+  }
+  // Combined push-in + vertical rise/drop
+  if (avgDiv > 0.018 && Math.abs(avgTy) >= 1.2) {
+    return 'Low-Angle Power Push';
+  }
+  // Combined pull-out + vertical crane sweep
+  if (avgDiv < -0.018 && Math.abs(avgTy) >= 1.2) {
+    return 'Top-Down Flat-Lay Crane (-90deg)';
+  }
   if (avgDiv > 0.018) return 'Dolly-In (45->35 easeOut)';
   if (avgDiv < -0.018) return 'Dolly-Out (35->50 easeInOut)';
-  if (Math.abs(avgTx) > 1.3 && Math.abs(avgTx) >= Math.abs(avgTy)) {
+  // Fast horizontal whip-pan
+  if (Math.abs(avgTx) > 4.2 || (maxAbsTx >= 5.8 && Math.abs(avgTx) > 2.2)) {
+    return 'Whip Pan (fast)';
+  }
+  if (Math.abs(avgTx) > 1.2 && Math.abs(avgTx) >= Math.abs(avgTy)) {
     return avgTx > 0 ? 'Truck Left (linear)' : 'Truck Right (linear)';
   }
-  if (Math.abs(avgTy) > 1.3) {
+  if (Math.abs(avgTy) > 1.2) {
     return avgTy > 0 ? 'Tilt Up (reveal)' : 'Pedestal Down';
   }
-  if (avgJitter > 1.8) return 'Handheld Drift (subtle)';
+  if (avgJitter > 1.6 || (flows.length >= 2 && avgMag >= 0.85)) {
+    return 'Handheld Drift (subtle)';
+  }
   return 'Static Lock (FOV 45)';
+}
+
+export function mapCameraLabelToRigId(camera: string, transition = ''): CameraRigId {
+  const cam = camera.toLowerCase();
+  if (cam.includes('crash zoom')) return 'crash_zoom';
+  if (cam.includes('whip')) return 'whip_pan';
+  if (cam.includes('orbit') || cam.includes('arc')) return 'orbital_hero';
+  if (cam.includes('top-down') || cam.includes('crane')) return 'top_down_crane';
+  if (cam.includes('low-angle')) return 'low_angle_push';
+  if (cam.includes('portal') || cam.includes('pupil')) return 'portal_flythrough';
+  if (cam.includes('dolly zoom') || cam.includes('vertigo')) return 'dolly_zoom';
+  if (cam.includes('dolly-in')) return 'low_angle_push';
+  if (cam.includes('dolly-out')) return 'dolly_zoom';
+  if (cam.includes('truck') || cam.includes('pan')) return 'parallax_truck';
+  if (cam.includes('tilt') || cam.includes('pedestal')) return 'stepped_map_tilt';
+  if (cam.includes('handheld') || cam.includes('drift')) return 'handheld_breath';
+  const tr = transition.toLowerCase();
+  if (tr.includes('portal')) return 'portal_flythrough';
+  if (tr.includes('whip')) return 'whip_pan';
+  return 'rack_focus';
 }
 
 export function computeSobelAndFlat(
@@ -464,20 +508,25 @@ export function kMeansPalette(samples: Array<[number, number, number]>): Palette
   }
 
   const ranked = centroids.map((c, i) => ({
+    idx: i,
     rgb: c,
     count: counts[i],
     lum: 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2],
     sat: Math.max(c[0], c[1], c[2]) - Math.min(c[0], c[1], c[2]),
   }));
   const byLum = [...ranked].sort((a, b) => a.lum - b.lum);
+  const bgCluster = byLum[0];
   const bySat = [...ranked].sort((a, b) => b.sat - a.sat);
-  const bgHex = rgbToHex(byLum[0].rgb[0], byLum[0].rgb[1], byLum[0].rgb[2]);
-  const accentHex = rgbToHex(bySat[0].rgb[0], bySat[0].rgb[1], bySat[0].rgb[2]);
-  const primaryHex = rgbToHex(
-    ranked.sort((a, b) => b.count - a.count)[0].rgb[0],
-    ranked[0].rgb[1],
-    ranked[0].rgb[2]
-  );
+  const accentCluster = bySat.find((c) => c.idx !== bgCluster.idx) || bySat[0];
+  const byCount = [...ranked].sort((a, b) => b.count - a.count);
+  const primaryCluster =
+    byCount.find((c) => c.idx !== bgCluster.idx && c.idx !== accentCluster.idx) ||
+    byCount.find((c) => c.idx !== bgCluster.idx) ||
+    byCount[0];
+
+  const bgHex = rgbToHex(bgCluster.rgb[0], bgCluster.rgb[1], bgCluster.rgb[2]);
+  const accentHex = rgbToHex(accentCluster.rgb[0], accentCluster.rgb[1], accentCluster.rgb[2]);
+  const primaryHex = rgbToHex(primaryCluster.rgb[0], primaryCluster.rgb[1], primaryCluster.rgb[2]);
 
   return {
     bg: bgHex,
@@ -685,7 +734,9 @@ export function detectCutsFromFrames(
   const shots: ShotItem[] = cutIndices.map((ci, idx) => {
     const nextCi = idx < cutIndices.length - 1 ? cutIndices[idx + 1] : frames.length;
     const seg = frames.slice(ci, nextCi);
-    const camMove = classifyCameraFromFlow(seg.map((x) => x.flow));
+    // Exclude seg[0] when possible because its optical flow crosses the scene-cut boundary
+    const intraShotFlows = (seg.length > 1 ? seg.slice(1) : seg).map((x) => x.flow);
+    const camMove = classifyCameraFromFlow(intraShotFlows);
     const avgFlat =
       seg.reduce((a, x) => a + x.flatRatio, 0) / Math.max(1, seg.length);
     const avgEdge =
@@ -698,6 +749,9 @@ export function detectCutsFromFrames(
         : 'live_action';
     const endT = idx < cutIndices.length - 1 ? frames[nextCi].t : duration;
     const midIdx = Math.min(frames.length - 1, ci + Math.floor(seg.length / 2));
+    const transLabel = cutTransitions[idx] || 'Match-on-Action (C1 Velocity Carryover)';
+    const fallbackThumb =
+      frames[midIdx].thumbUrl || seg.find((f) => f.thumbUrl)?.thumbUrl || '';
 
     return {
       id: 'S' + String(idx + 1).padStart(2, '0'),
@@ -713,10 +767,11 @@ export function detectCutsFromFrames(
         ? 'Focused hero motion + subtle parallax'
         : 'Continuous camera-linked motion',
       camera: camMove,
+      rigId: mapCameraLabelToRigId(camMove, transLabel),
       label: shotLabel,
-      transition: cutTransitions[idx] || 'Match-on-Action (C1 Velocity Carryover)',
+      transition: transLabel,
       recipe: suggestSceneRecipe(camMove, idx, cutIndices.length),
-      thumb: frames[midIdx].thumbUrl,
+      thumb: fallbackThumb,
     };
   });
 

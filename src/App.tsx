@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { HelpCircle, Moon, RotateCcw, Sun, X } from 'lucide-react';
+import { HelpCircle, Moon, RotateCcw, Sun } from 'lucide-react';
 import {
   CAMERA_MOVES,
   CachedFrameMetric,
@@ -32,7 +32,6 @@ import {
 } from './lib/storage';
 import {
   detectCutsFromFrames,
-  getActivePreset,
   renumberShots,
   reorderShots,
   splitShot,
@@ -65,25 +64,6 @@ import { PackStep } from './components/PackStep';
 import { StoryStep } from './components/StoryStep';
 import { HelpGuideModal } from './components/HelpGuideModal';
 
-const STEP_TIPS: Record<StepId, { label: string; tip: string }> = {
-  analyze: {
-    label: 'Step 01 · Analyze',
-    tip: 'Drop any reference video and click Run Offline Forensics — or try "Ancient Jar 3D Demo" to inspect a complete 8-shot cinema setup.',
-  },
-  camera: {
-    label: 'Step 02 · Camera Lab',
-    tip: 'Click "Auto-Choreograph Timeline" to automatically upgrade flat shots and watch the Full Timeline Movie play through every camera rig.',
-  },
-  pack: {
-    label: 'Step 03 · Export Pack',
-    tip: 'Review your storyboard table, check the green Preflight Gate, then download either a HyperFrames project ZIP or a 14-engine Runnable Skill Pack.',
-  },
-  story: {
-    label: 'Step 04 · Story Factory',
-    tip: 'Enter a brand-new topic to generate a 2-gate AI director prompt locked 1-of-1 to your extracted palette, pacing, and cinema camera rules.',
-  },
-};
-
 function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -114,16 +94,14 @@ export default function App() {
 
   const [isScanning, setIsScanning] = useState(false);
   const [scanProgress, setScanProgress] = useState({ percent: 0, stage: '' });
-  const [statusMessage, setStatusMessage] = useState(
-    'Upload any local .mp4, .webm, or .mov video — or explore the interactive built-in demo.'
-  );
+  const [statusMessage, setStatusMessage] = useState('');
+  const [autoScanNonce, setAutoScanNonce] = useState(0);
   const abortControllerRef = useRef<AbortController | null>(null);
 
   const [isExporting, setIsExporting] = useState(false);
   const [previewTime, setPreviewTime] = useState(0);
   const [isPreviewPlaying, setIsPreviewPlaying] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
-  const [showStepTip, setShowStepTip] = useState(true);
   const [lastChoreographDiff, setLastChoreographDiff] =
     useState<ChoreographDiffSummary | null>(null);
   const [choreographTick, setChoreographTick] = useState(0);
@@ -218,6 +196,7 @@ export default function App() {
         showToast('Please select a valid video file (.mp4, .webm, .mov).');
         return;
       }
+      abortControllerRef.current?.abort();
       if (videoUrl) URL.revokeObjectURL(videoUrl);
       const nextUrl = URL.createObjectURL(file);
       setVideoFile(file);
@@ -231,10 +210,8 @@ export default function App() {
         fileName: file.name,
         fileSizeBytes: file.size,
       }));
-      setStatusMessage(
-        `Loaded ${file.name}. Click "Run Offline Forensics" to extract its 3D style DNA.`
-      );
-      showToast(`Video loaded: ${file.name}`);
+      setStatusMessage(`Analyzing ${file.name}...`);
+      setAutoScanNonce((n) => n + 1);
     },
     [videoUrl, showToast]
   );
@@ -283,14 +260,15 @@ export default function App() {
         deltas: result.deltas,
         shots: result.shots,
       }));
-      const preset = getActivePreset(project.stylePreset, result.detectedStyleKey);
+      setPreviewTime(0);
+      const duty = computeCameraDutyCycle(result.shots);
       setStatusMessage(
-        `Forensics complete: ${result.shots.length} shots detected, ${result.contrastRatio} contrast, ${preset.name}.`
+        `${duty.dutyCyclePct}% camera motion · ${result.contrastRatio} contrast`
       );
-      showToast(`Extracted ${result.shots.length} shots from ${videoFile.name}`);
+      showToast(`Extracted style & ${result.shots.length} camera moves from ${videoFile.name}`);
     } catch (err) {
       if ((err as Error)?.name === 'AbortError') {
-        setStatusMessage('Offline forensics scan cancelled.');
+        setStatusMessage('Scan cancelled.');
         showToast('Scan cancelled');
       } else {
         setStatusMessage('Could not decode video frames. Try a standard H.264 MP4 or WebM file.');
@@ -300,7 +278,19 @@ export default function App() {
       setIsScanning(false);
       abortControllerRef.current = null;
     }
-  }, [videoFile, project.sampleFps, project.cutThreshold, project.stylePreset, showToast]);
+  }, [videoFile, project.sampleFps, project.cutThreshold, showToast]);
+
+  // Automatically start offline analysis as soon as a user drops or selects a video
+  useEffect(() => {
+    if (autoScanNonce === 0 || !videoFile || !videoUrl) return;
+    const timer = window.setTimeout(() => {
+      if (videoRef.current) {
+        void handleRunForensics();
+      }
+    }, 60);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoScanNonce]);
 
   const handleCancelScan = useCallback(() => {
     abortControllerRef.current?.abort();
@@ -704,19 +694,15 @@ export default function App() {
         shotCount={project.shots.length}
       />
 
-      {/* Quiet workspace utility bar (Theme toggle + local status + reset — keeps Top Bar clean) */}
+      {/* Quiet workspace utility bar */}
       <div className="border-b border-slate-200/80 bg-white/60 dark:border-slate-800/80 dark:bg-[#0c111d]/70">
-        <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-2 px-4 py-2 text-xs text-slate-500 sm:px-6 dark:text-slate-400">
+        <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-2 px-4 py-1.5 text-xs text-slate-500 sm:px-6 dark:text-slate-400">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-medium text-emerald-700 dark:text-emerald-400">
-              100% Offline Engine
+              100% Offline
             </span>
             <span aria-hidden="true">·</span>
             <span>Auto-saved locally</span>
-            <span aria-hidden="true" className="hidden sm:inline">
-              ·
-            </span>
-            <span className="hidden sm:inline">Press 1–4 to switch steps</span>
           </div>
 
           <div className="flex items-center gap-3">
@@ -724,11 +710,11 @@ export default function App() {
               type="button"
               data-testid="open-help-guide"
               onClick={() => setHelpOpen(true)}
-              title="Open the interactive Quick Start, Button Cheat-Sheet, and Ancient Jar Cinema Guide (Shortcut: ?)"
-              className="inline-flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-700 transition-colors hover:border-blue-400 hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/50 dark:text-blue-300"
+              title="Open Quick Start & Button Guide (Shortcut: ?)"
+              className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 transition-colors hover:text-blue-600 dark:text-slate-300 dark:hover:text-blue-400"
             >
               <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Help &amp; Guide</span>
+              <span>Guide</span>
             </button>
 
             <button
@@ -778,38 +764,6 @@ export default function App() {
       </div>
 
       <main className="mx-auto max-w-[1280px] px-4 py-6 pb-16 sm:px-6">
-        {/* Compact Dismissible Contextual Step Tip Bar */}
-        {showStepTip && (
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs text-slate-600 dark:border-slate-800 dark:bg-[#111726] dark:text-slate-300">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-[11px] font-bold text-blue-600 dark:text-blue-400">
-                {STEP_TIPS[activeStep].label}
-              </span>
-              <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
-                |
-              </span>
-              <span>{STEP_TIPS[activeStep].tip}</span>
-            </div>
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => setHelpOpen(true)}
-                className="shrink-0 font-semibold text-blue-600 hover:underline dark:text-blue-400"
-              >
-                Button Guide (?)
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowStepTip(false)}
-                aria-label="Hide step tip"
-                className="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          </div>
-        )}
-
         {activeStep === 'analyze' && (
           <AnalyzeStep
             project={project}
@@ -830,14 +784,18 @@ export default function App() {
             onLoadRicksDemo={handleLoadRicksDemo}
             onLoadAncientJarDemo={() => handleLoadAncientJarDemo(false)}
             onUpdateProject={(patch) => setProject((p) => ({ ...p, ...patch }))}
+            onUpdateShot={handleUpdateShot}
+            onAutoChoreograph={handleAutoChoreograph}
             onCutThresholdChange={handleCutThresholdChange}
             onPaletteChange={handlePaletteChange}
             onSeekPreview={setPreviewTime}
             onTogglePreviewPlay={() => setIsPreviewPlaying((p) => !p)}
             onToggleCutAtTime={handleToggleCutAtTime}
             onVideoLoadedMetadata={handleVideoLoadedMetadata}
+            onCopyText={copyText}
             onDownloadZip={handleDownloadZip}
             onGoCameraLab={() => setActiveStep('camera')}
+            onGoPack={() => setActiveStep('pack')}
             onGoStory={() => setActiveStep('story')}
           />
         )}

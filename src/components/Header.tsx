@@ -10,7 +10,7 @@ interface HeaderProps {
 }
 
 const STEPS: Array<{ id: StepId; index: string; label: string; mobileLabel: string }> = [
-  { id: 'analyze', index: '01', label: 'Analyze', mobileLabel: 'Analyze' },
+  { id: 'analyze', index: '01', label: 'Extract', mobileLabel: 'Extract' },
   { id: 'camera', index: '02', label: 'Camera Lab', mobileLabel: 'Camera' },
   { id: 'pack', index: '03', label: 'Export Pack', mobileLabel: 'Export' },
   { id: 'story', index: '04', label: 'Story Factory', mobileLabel: 'Story' },
